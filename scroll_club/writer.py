@@ -88,6 +88,8 @@ def _template_news(headlines):
     """No-API fallback: top story from each source, using its own summary."""
     picked, seen = [], set()
     for h in sorted(headlines, key=lambda h: h["rank"]):
+        if h["title"][:1] in "'\"\u2018\u201c" or "?" in h["title"]:
+            continue  # skip quote-led / question headlines: usually opinion or features
         if h["source"] in seen and len(seen) < 3:
             continue
         seen.add(h["source"])
@@ -119,21 +121,35 @@ ANGLES = {
 }
 
 
+TAGS = {"surprising facts": "FACT", "AI and tech tips": "AI TIP",
+        "money and life hacks": "MONEY", "motivation": "MINDSET"}
+
+
 def pillar_script(pillar, recent=""):
     import random
     angles = ANGLES.get(pillar)
     if angles:
         rnd = random.Random(dt.date.today().toordinal() * 31 + len(pillar))
         pillar = f"{pillar} (today's angle: {rnd.choice(angles)})"
-    data = _claude(PILLAR_PROMPT.format(pillar=pillar, recent=recent or "none"))
-    if data is None:
-        raise SystemExit("Pillar videos need ANTHROPIC_API_KEY (news works without it).")
     topic = pillar.split(" (")[0]
+    data = None
+    try:
+        data = _claude(PILLAR_PROMPT.format(pillar=pillar, recent=recent or "none"))
+    except Exception as e:
+        print(f"[writer] Claude failed ({e}); using the ready-made script bank")
+    if data is None:
+        from . import bank
+        if topic not in bank.BANK:
+            raise SystemExit(f"No Claude key and no ready-made scripts for '{topic}'.")
+        data = bank.pick(topic, dt.date.today().toordinal())
+        print(f"[writer] free mode: using ready-made script \"{data['hook']}\"")
+    label = topic.upper()
+    tag = TAGS.get(topic, topic.split()[0].upper())
     segments = [{"kind": "hook", "voice": data["hook"], "headline": data["hook"].upper(),
-                 "sub": topic.upper()}]
+                 "sub": label, "label": label}]
     for i, b in enumerate(data["beats"], 1):
         segments.append({"kind": "story", "n": i, "total": len(data["beats"]),
-                         "tag": topic.split()[0].upper(), "source": "", **b})
+                         "tag": tag, "source": "", "label": label, **b})
     segments.append({"kind": "outro", "voice": "Follow The Scroll Club for more.",
-                     "headline": "FOLLOW FOR MORE"})
+                     "headline": "FOLLOW FOR MORE", "label": label})
     return {"segments": segments, "caption": data["caption"], "title": topic.replace(" ", "-")}
