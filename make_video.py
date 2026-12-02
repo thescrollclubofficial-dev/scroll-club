@@ -1,0 +1,55 @@
+"""The Scroll Club — make today's Reel and (optionally) post it.
+
+Examples:
+  python make_video.py                      # today's pillar (see SCHEDULE), video only
+  python make_video.py --pillar news        # news briefing, video only
+  python make_video.py --pillar news --post # make it AND post to Instagram
+  python make_video.py --script my.json     # render a hand-written script
+"""
+import argparse
+import datetime as dt
+import json
+import os
+
+from scroll_club import news, render, writer
+
+# Which pillar to post each weekday (Mon=0). News every day is also fine.
+SCHEDULE = {
+    0: "news", 1: "AI and tech tips", 2: "news", 3: "surprising facts",
+    4: "news", 5: "money and life hacks", 6: "motivation",
+}
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--pillar", help="news, or any topic e.g. 'surprising facts'")
+    ap.add_argument("--script", help="render a ready-made script JSON instead")
+    ap.add_argument("--post", action="store_true", help="publish to Instagram")
+    args = ap.parse_args()
+
+    pillar = args.pillar or SCHEDULE[dt.datetime.now().weekday()]
+    if args.script:
+        script = json.load(open(args.script))
+    elif pillar == "news":
+        script = writer.news_script(news.fetch_headlines())
+    else:
+        script = writer.pillar_script(pillar)
+
+    os.makedirs(OUT, exist_ok=True)
+    stem = f"{dt.date.today().isoformat()}-{script.get('title', 'video')}"
+    video = render.render(script, os.path.join(OUT, stem + ".mp4"))
+    with open(os.path.join(OUT, stem + ".json"), "w") as f:
+        json.dump(script, f, indent=2)
+    with open(os.path.join(OUT, stem + "-caption.txt"), "w") as f:
+        f.write(script["caption"])
+    print("\nCAPTION:\n" + script["caption"])
+
+    if args.post:
+        from scroll_club import instagram
+        instagram.post_reel(video, script["caption"])
+
+
+if __name__ == "__main__":
+    main()
