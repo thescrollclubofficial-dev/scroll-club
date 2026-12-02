@@ -4,11 +4,13 @@ Used by writer.py for every video. Change the lists here to change the style;
 see /Instagram/01..03 and 09 in the project folder for where each rule came from.
 
 01 Hooks & retention : 4 hook types, every line must pull the next one.
-02 Engagement CTA    : end on a question people can answer in 5 words or less
-                       (no "comment X and I'll DM you" until auto-DM replies exist).
+02 Engagement CTA    : end on a question people can answer in 5 words or less.
+                       When KEYWORD_CTA=true (the DM bot is switched on), topic videos
+                       end on "comment WORD and I'll DM you" instead; see offers.py.
 03 Search keywords   : every caption repeats the same plain-language niche keywords
                        so Instagram knows who to show the page to; 5 focused hashtags.
 """
+import os
 import random
 
 # 01 ------------------------------------------------------------------------
@@ -55,8 +57,18 @@ SPOKEN = {
 DEFAULT_Q = ["SAVE THIS FOR LATER", "SEND THIS TO A FRIEND"]
 
 
+def keyword_cta_on():
+    return os.environ.get("KEYWORD_CTA", "").strip().lower() == "true"
+
+
 def cta(topic, day_ordinal):
-    """(on-screen text, spoken line) for the end of the video; rotates daily."""
+    """(on-screen text, spoken line) for the end of the video; rotates daily.
+
+    With the DM bot on, every topic that has an offer ends on its keyword."""
+    if keyword_cta_on():
+        from .offers import OFFERS
+        if topic in OFFERS:
+            return OFFERS[topic]["screen"], OFFERS[topic]["spoken"]
     opts = QUESTIONS.get(topic, DEFAULT_Q)
     q = opts[random.Random(day_ordinal * 7 + len(topic)).randrange(len(opts))]
     return q, SPOKEN[q]
@@ -85,7 +97,11 @@ def caption(topic, first_line, cta_spoken, extra=""):
     parts = [first_line.strip()]
     if extra:
         parts.append(extra.strip())
-    parts.append(cta_spoken)
+    from .offers import OFFERS
+    if keyword_cta_on() and topic in OFFERS:
+        parts.append(OFFERS[topic]["caption"])
+    else:
+        parts.append(cta_spoken)
     parts.append(f"Follow @thescrollclub.official for daily {topic}.")
     if topic in KEYWORDS:
         kw = KEYWORDS[topic]
