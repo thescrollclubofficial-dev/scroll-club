@@ -8,6 +8,10 @@ on:
       topic:
         description: "blank = today's rotation, or e.g. 'motivation'"
         required: false
+      style:
+        description: "Slide design: auto (alternates daily), classic or tweet"
+        required: false
+        default: auto
       post:
         description: "Post the carousel to Instagram?"
         type: boolean
@@ -47,6 +51,7 @@ jobs:
           KEYWORD_CTA: ${{ vars.AUTO_DM }}
           TZ: America/Chicago
           TOPIC: ${{ inputs.topic }}
+          STYLE: ${{ inputs.style }}
           MANUAL_POST: ${{ inputs.post }}
           POST_STATIC: ${{ inputs.post_static }}
           POST_REEL: ${{ inputs.post_reel }}
@@ -55,6 +60,7 @@ jobs:
         run: |
           ARGS=(--reel)
           if [ -n "$TOPIC" ]; then ARGS+=(--topic "$TOPIC"); fi
+          if [ -n "$STYLE" ]; then ARGS+=(--style "$STYLE"); fi
           if [ "$MANUAL_POST" = "true" ]; then
             ARGS+=(--post)
           elif [ "$EVENT" = "schedule" ] && [ "$AUTO_POST" = "true" ]; then
