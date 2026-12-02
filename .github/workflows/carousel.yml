@@ -55,8 +55,12 @@ jobs:
         run: |
           ARGS=(--reel)
           if [ -n "$TOPIC" ]; then ARGS+=(--topic "$TOPIC"); fi
-          if [ "$MANUAL_POST" = "true" ] || { [ "$EVENT" = "schedule" ] && [ "$AUTO_POST" = "true" ]; }; then
+          if [ "$MANUAL_POST" = "true" ]; then
             ARGS+=(--post)
+          elif [ "$EVENT" = "schedule" ] && [ "$AUTO_POST" = "true" ]; then
+            # auto-post only once the image host is set up, so the daily run doesn't fail
+            if [ -n "$MEDIA_TOKEN" ]; then ARGS+=(--post)
+            else echo "::warning::Carousel made but not posted: add the MEDIA_TOKEN secret (README, Carousels)."; fi
           fi
           if [ "$POST_STATIC" = "true" ]; then ARGS+=(--post-static); fi
           if [ "$POST_REEL" = "true" ]; then ARGS+=(--post-reel); fi
