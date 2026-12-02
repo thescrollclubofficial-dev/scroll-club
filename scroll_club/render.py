@@ -164,6 +164,29 @@ def draw_segment(base, seg, t, dur, words, progress):
             pill(d, 80, y + 24, f"SOURCE: {seg['source'].upper()}", font("SemiBold", 30),
                  (255, 255, 255, 34), MUTED)
         draw_captions(d, words, t)
+    elif kind == "versus":
+        # PAID tool (crossed out) vs FREE alternative, free side pops in after 0.6s
+        y0 = 640 + off
+        pill(d, W / 2, y0, seg["category"].upper(), font("Bold", 42), ACCENT, INK, anchor_center=True)
+        colw = (W - 200) / 2
+        xl, xr = 80, 80 + colw + 40
+        d.text((xl, y0 + 130), "PAID", font=font("Bold", 36), fill=MUTED)
+        d.text((xr, y0 + 130), "FREE", font=font("Bold", 36), fill=ACCENT)
+        fp = font("ExtraBold", 72)
+        y = y0 + 190
+        for ln in wrap(d, seg["paid"], fp, colw)[:3]:
+            lw = d.textlength(ln, font=fp)
+            d.text((xl, y), ln, font=fp, fill=MUTED)
+            d.line([xl - 6, y + 48, xl + lw + 6, y + 48], fill=(255, 90, 90, 230), width=8)
+            y += 88
+        b = ease((t - 0.6) / 0.3) if t > 0.6 else 0
+        if b > 0:
+            ff = font("Black", int(78 + 8 * b))
+            y = y0 + 190
+            for ln in wrap(d, seg["free"], ff, colw)[:3]:
+                d.text((xr, y), ln, font=ff, fill=(255, 255, 255, int(255 * b)))
+                y += 96
+        draw_captions(d, words, t)
     elif kind == "outro":
         fnt = font("Black", 96)
         y = 700 + off
