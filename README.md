@@ -226,3 +226,35 @@ login) saved as `PIXABAY_API_KEY`.
 `--scene "misty forest"` to choose the footage, `--minutes 10` for a long YouTube version).
 
 **Change it:** edit `SCENES` (search words + sound) and `QUOTES` in `scroll_club/ambient.py`.
+
+---
+
+## Weekly performance report (Mondays)
+
+Every Monday around 8 AM Central the robot looks at the last 7 days of posts and writes
+`reports/latest.md` (plus a dated copy, `reports/weekly-YYYY-MM-DD.md`):
+top posts, then likes, comments, saves, shares, reach and DM keyword comments by topic,
+by format (Reel / carousel) and by time slot.
+
+It then nudges the topic mix toward what works (`state/topic_weights.json`):
+a topic that beat the weekly average gets picked more often for the midday, evening and
+carousel slots, a weak one less often. Limits: between half and twice as often, it only
+moves halfway each week, a topic needs at least 2 posts that week to move, the same topic
+is never used two days in a row, and news stays every morning.
+
+Score per post = likes + 2 x comments + 3 x saves + 4 x shares + 2 x DM keyword comments.
+
+**Run it yourself:** Actions → **Weekly performance report** → Run workflow
+(untick *Also update the topic mix?* for a report only). The report shows on the run's page.
+On your computer: `python weekly_report.py` (or `--no-tune`, `--days 14`, `--check`).
+
+**Undo the leaning:** delete `state/topic_weights.json` (back to the plain rotation).
+
+**Saves, shares and reach** need one more Meta permission. Until then the report ranks on
+likes, comments and DM keywords. To add it: developers.facebook.com → My Apps →
+**Scroll Club Poster** → add `instagram_manage_insights` → generate a new token → replace
+`IG_ACCESS_TOKEN` in GitHub. (`python weekly_report.py --check` says whether it works.)
+
+**Claude's Monday summary** reads a copy of the report saved to the public image repo
+(`scroll-club-media/reports/latest.md`). To keep the report private, add the repo variable
+`REPORT_TO_MEDIA` = `false` (the Monday summary then stops working).
