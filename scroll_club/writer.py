@@ -1,0 +1,120 @@
+"""Turn headlines (or a content pillar) into a short video script.
+
+Uses Claude if ANTHROPIC_API_KEY is set; otherwise falls back to a simple
+template built straight from the RSS text (news only).
+"""
+import datetime as dt
+import json
+import os
+import re
+
+import requests
+
+MODEL = os.environ.get("SCROLL_CLUB_MODEL", "claude-haiku-5-5")
+
+NEWS_PROMPT = """You write "The Scroll Club Briefing", a 25-30 second Instagram Reel:
+three world news stories in plain, neutral language. No opinions, no adjectives
+like "shocking", no speculation. Only state what the source text says.
+
+Pick the 3 most important and broadly interesting stories from the list (mix of
+regions/topics; avoid three stories on the same conflict). For each story write:
+- "headline": max 7 words, Title Case, for on-screen text
+- "tag": one word category, e.g. POLITICS, TECH, WORLD, ECONOMY, SCIENCE
+- "voice": ONE spoken sentence, 14-24 words, neutral, faithful to the source
+- "source": the source name exactly as given
+
+Also write "caption": an Instagram caption (2 short lines summarising the stories,
+then "Sources: ..." then 8-10 relevant hashtags including #news #worldnews
+#thescrollclub).
+
+Return ONLY JSON: {"stories":[...3 items...], "caption": "..."}
+
+Headlines:
+{items}
+"""
+
+PILLAR_PROMPT = """You write a 10-15 second faceless Instagram Reel for "The Scroll Club"
+in the content pillar: {pillar}. It must open with a scroll-stopping hook in the
+first 2 seconds, deliver one genuinely useful or surprising, ACCURATE point, and
+end fast. Avoid anything you're not sure is true.
+
+Return ONLY JSON:
+{{"hook": "on-screen hook, max 6 words",
+  "beats": [{{"headline": "on-screen text, max 7 words", "voice": "spoken sentence"}}, ... 2-3 beats],
+  "caption": "Instagram caption with 6-10 hashtags incl. #thescrollclub"}}
+Total spoken words across hook+beats: 30-40. Avoid topics used recently: {recent}
+"""
+
+
+def _claude(prompt):
+    key = os.environ.get("ANTHROPIC_API_KEY")
+    if not key:
+        return None
+    r = requests.post(
+        "https://api.anthropic.com/v1/messages",
+        headers={"x-api-key": key, "anthropic-version": "2023-06-01",
+                 "content-type": "application/json"},
+        json={"model": MODEL, "max_tokens": 1500,
+              "messages": [{"role": "user", "content": prompt}]},
+        timeout=90,
+    )
+    r.raise_for_status()
+    text = "".join(b.get("text", "") for b in r.json()["content"])
+    m = re.search(r"\{.*\}", text, re.S)
+    return json.loads(m.group(0))
+
+
+def _today():
+    return dt.datetime.now().strftime("%b %-d").upper()
+
+
+def news_script(headlines):
+    listing = "\n".join(
+        f"- [{h['source']}] {h['title']} — {h['summary']}" for h in headlines[:30])
+    data = _claude(NEWS_PROMPT.replace("{items}", listing))
+    if data is None:
+        data = _template_news(headlines)
+    stories = data["stories"][:3]
+    segments = [{"kind": "hook", "voice": "Three stories. Thirty seconds. Here's your Scroll Club Briefing.",
+                 "headline": "3 STORIES.\n30 SECONDS.", "sub": _today()}]
+    for i, s in enumerate(stories, 1):
+        segments.append({"kind": "story", "n": i, "total": len(stories), **s})
+    segments.append({"kind": "outro", "voice": "Follow The Scroll Club for tomorrow's briefing.",
+                     "headline": "FOLLOW FOR DAILY BRIEFINGS"})
+    return {"segments": segments, "caption": data["caption"], "title": "briefing"}
+
+
+def _template_news(headlines):
+    """No-API fallback: top story from each source, using its own summary."""
+    picked, seen = [], set()
+    for h in sorted(headlines, key=lambda h: h["rank"]):
+        if h["source"] in seen and len(seen) < 3:
+            continue
+        seen.add(h["source"])
+        picked.append(h)
+        if len(picked) == 3:
+            break
+    stories = []
+    for h in picked:
+        voice = h["summary"] if 8 <= len(h["summary"].split()) <= 30 else h["title"]
+        words = h["title"].split()
+        stories.append({"headline": " ".join(words[:10]) + ("…" if len(words) > 10 else ""),
+                        "tag": "WORLD", "voice": voice, "source": h["source"]})
+    caption = ("Today's top 3 world stories in 30 seconds.\n"
+               "Sources: " + ", ".join(sorted({s['source'] for s in stories})) +
+               "\n#news #worldnews #dailynews #newsupdate #briefing #thescrollclub")
+    return {"stories": stories, "caption": caption}
+
+
+def pillar_script(pillar, recent=""):
+    data = _claude(PILLAR_PROMPT.format(pillar=pillar, recent=recent or "none"))
+    if data is None:
+        raise SystemExit("Pillar videos need ANTHROPIC_API_KEY (news works without it).")
+    segments = [{"kind": "hook", "voice": data["hook"], "headline": data["hook"].upper(),
+                 "sub": pillar.upper()}]
+    for i, b in enumerate(data["beats"], 1):
+        segments.append({"kind": "story", "n": i, "total": len(data["beats"]),
+                         "tag": pillar.upper(), "source": "", **b})
+    segments.append({"kind": "outro", "voice": "Follow The Scroll Club for more.",
+                     "headline": "FOLLOW FOR MORE"})
+    return {"segments": segments, "caption": data["caption"], "title": pillar.replace(" ", "-")}
