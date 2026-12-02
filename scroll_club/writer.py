@@ -133,6 +133,10 @@ TAGS = {"surprising facts": "FACT", "AI and tech tips": "AI TIP",
 
 def pillar_script(pillar, recent=""):
     import random
+    from . import versus
+    if pillar == "paid vs free" or (pillar == versus.TOPIC and
+                                    versus.is_versus_day(dt.date.today().toordinal())):
+        return versus.script()
     angles = ANGLES.get(pillar)
     if angles:
         rnd = random.Random(dt.date.today().toordinal() * 31 + len(pillar))
