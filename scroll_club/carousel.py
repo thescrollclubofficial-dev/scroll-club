@@ -174,8 +174,12 @@ def _save(im, path):
     return path
 
 
-def render_carousel(c, out_dir, stem):
-    """Write slide JPEGs; return their paths in order."""
+def render_carousel(c, out_dir, stem, style="classic"):
+    """Write slide JPEGs; return their paths in order.
+    style "tweet" = plain tweet-screenshot look (scroll_club/tweetcard.py, strategy 19)."""
+    if style == "tweet":
+        from . import tweetcard
+        return tweetcard.render_carousel(c, out_dir, stem)
     os.makedirs(out_dir, exist_ok=True)
     total = len(c["slides"]) + 3
     seed = sum(map(ord, c["cover"]))
@@ -207,7 +211,9 @@ def reel_script(c):
 def caption(c):
     from . import growth
     first = c["cover"].rstrip(".") + "."
-    detail = "Swipe through, then save it for later."
+    # 20: the caption carries the value too (full list), so people read, save and come back
+    lines = [f"{n}. {s['title']}: {s['body']}" for n, s in enumerate(c["slides"], 1)]
+    detail = "Swipe through, or read the full list here and save it:\n\n" + "\n".join(lines)
     return growth.caption(c["topic"], first, c["question"] + " Tell me in the comments.", detail)
 
 
