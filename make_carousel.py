@@ -1,0 +1,71 @@
+"""The Scroll Club: today's carousel (+ the same idea as a static post and a 7-second reel).
+
+Examples:
+  python make_carousel.py                       # today's topic, images only
+  python make_carousel.py --topic motivation    # pick the topic
+  python make_carousel.py --post                # also publish the carousel
+  python make_carousel.py --reel                # also render the 7-second reel
+  python make_carousel.py --post-static         # also publish the checklist image
+  python make_carousel.py --file my.json        # render a hand-written carousel
+"""
+import argparse
+import datetime as dt
+import json
+import os
+
+from make_video import ROTATION
+from scroll_club import carousel
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
+
+
+def topic_for(day=None):
+    # different offset from the reels so the carousel isn't the same topic as midday
+    return ROTATION[((day or dt.date.today()).toordinal() + 1) % len(ROTATION)]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--topic", help="e.g. 'surprising facts' (default: today's rotation)")
+    ap.add_argument("--file", help="render a ready-made carousel JSON instead")
+    ap.add_argument("--reel", action="store_true", help="also render the 7-second reel")
+    ap.add_argument("--post", action="store_true", help="publish the carousel to Instagram")
+    ap.add_argument("--post-static", action="store_true", help="publish the checklist image")
+    ap.add_argument("--post-reel", action="store_true", help="publish the 7-second reel")
+    args = ap.parse_args()
+
+    day = dt.date.today()
+    if args.file:
+        c = json.load(open(args.file))
+        c.setdefault("topic", args.topic or topic_for(day))
+    else:
+        c = carousel.write(args.topic or topic_for(day), day.toordinal())
+    stem = f"{day.isoformat()}-carousel"
+    folder = os.path.join(OUT, stem)
+    slides = carousel.render_carousel(c, folder, stem)
+    static = carousel.render_static(c, os.path.join(OUT, f"{stem}-static.jpg"))
+    cap = carousel.caption(c)
+    json.dump(c, open(os.path.join(OUT, stem + ".json"), "w"), indent=2)
+    open(os.path.join(OUT, stem + "-caption.txt"), "w").write(cap)
+    print(f"[carousel] {len(slides)} slides in {folder}\n\nCAPTION:\n{cap}")
+
+    reel = None
+    if args.reel or args.post_reel:
+        from scroll_club import render
+        script = carousel.reel_script(c)
+        reel = render.render(script, os.path.join(OUT, f"{stem}-7s-reel.mp4"))
+
+    if args.post or args.post_static:
+        from scroll_club import instagram, media_host
+        urls = media_host.upload(slides + [static], day.isoformat())
+        if args.post:
+            instagram.post_carousel(urls[:-1], cap)
+        if args.post_static:
+            instagram.post_image(urls[-1], cap)
+    if args.post_reel and reel:
+        from scroll_club import instagram
+        instagram.post_reel(reel, cap)
+
+
+if __name__ == "__main__":
+    main()
