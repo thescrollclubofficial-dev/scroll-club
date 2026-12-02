@@ -177,6 +177,22 @@ def claude_summary(winners):
         return None
 
 
+# ---------------------------------------------------------------- used by writer.py
+def trending(topic, n=5):
+    """Hooks that recently did 3x+ on competitor pages (research/latest.json,
+    written weekly by find_outliers.py). Only used when Claude writes scripts."""
+    path = os.path.join(OUT, "latest.json")
+    try:
+        hooks = json.load(open(path, encoding="utf-8"))["hooks"].get(topic, [])[:n]
+    except Exception:
+        return ""
+    if not hooks:
+        return ""
+    lines = "\n".join(f'- "{h["hook"]}" ({h["x"]}x their usual)' for h in hooks)
+    return ("\n\nHooks that are breaking out on similar pages this week. Copy the PATTERN "
+            "(structure, angle), never the words:\n" + lines)
+
+
 # ---------------------------------------------------------------- report
 def run(competitors=None, uid=None, tok=None):
     uid = uid or os.environ.get("IG_USER_ID")
@@ -258,4 +274,8 @@ def render_md(today, accounts, all_posts, winners, skipped, summary):
         L += ["", "## Skipped", "", "Usually: the page is a personal account, private, or the name changed. "
               "Edit competitors.txt.", ""]
         L += [f"- @{u}: {e}" for u, e in skipped]
+        if any("permission" in e for _, e in skipped):
+            L += ["", "**\"Application does not have permission\"** means the Instagram key can post but "
+                  "can't read other pages. It needs a key made with the Facebook-login permissions "
+                  "`instagram_basic`, `pages_show_list` and `pages_read_engagement` (see README)."]
     return "\n".join(L) + "\n"
