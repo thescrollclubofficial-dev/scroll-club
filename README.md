@@ -8,7 +8,7 @@ It makes **3 Reels a day** (times are US Central):
 | Time  | Slot    | Topic |
 |-------|---------|-------|
 | 8 AM  | morning | The Scroll Club Briefing: 3 world news stories in 30s (BBC, NPR, The Guardian) |
-| 12 PM | midday  | Rotates daily: surprising facts / AI & tech tips / money & life hacks / motivation |
+| 12 PM | midday  | Rotates daily: surprising facts / AI & tech tips / money & life hacks / motivation / aesthetic clips |
 | 7 PM  | evening | A different topic from the same rotation |
 
 GitHub's scheduled runs can start 5–30 minutes late. That's normal.
@@ -202,3 +202,27 @@ In developers.facebook.com → My Apps → **Scroll Club Poster** → Use cases 
 `instagram_manage_insights`, `pages_show_list` and `pages_read_engagement` permissions added; a new key picks them up.)
 
 On your computer: `python find_outliers.py` (or `python find_outliers.py uberfacts garyvee`).
+
+## Aesthetic clips (calm footage + quote)
+
+A 5th topic in the midday/evening Reel rotation (so about 2 days in 5): a seamless
+12-second loop of calm stock footage (rain, forest, ocean, city nights, stars…) with
+one short quote on screen and a soft rain/waves/wind sound made in code (no voice,
+no music copyright). Code: `scroll_club/ambient.py`. The footage credit goes in the caption.
+
+**One-time setup (2 minutes, free):**
+1. Get a free Pexels key: https://www.pexels.com/api/ → **Get Started** (sign up or log in,
+   fill in the short form: "The Scroll Club", "making Instagram videos"), then copy your key.
+2. Open https://github.com/thescrollclubofficial-dev/scroll-club/settings/secrets/actions/new
+   - Name: `PEXELS_API_KEY`
+   - Secret: paste the key → **Add secret**
+
+Without the key it still works, using a soft glow background instead of real footage.
+Optional backup source: a free Pixabay key (https://pixabay.com/api/docs/, shown after
+login) saved as `PIXABAY_API_KEY`.
+
+**Make one yourself:** Actions → Daily Scroll Club video → Run workflow → topic
+`aesthetic clips`. On your own computer: `python make_ambient.py` (add
+`--scene "misty forest"` to choose the footage, `--minutes 10` for a long YouTube version).
+
+**Change it:** edit `SCENES` (search words + sound) and `QUOTES` in `scroll_club/ambient.py`.
