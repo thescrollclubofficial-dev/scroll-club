@@ -131,12 +131,26 @@ TAGS = {"surprising facts": "FACT", "AI and tech tips": "AI TIP",
         "money and life hacks": "MONEY", "motivation": "MINDSET"}
 
 
+LAUNCH = dt.date(2026, 12, 2)
+
+
+def series_number(day=None):
+    """Episode number shown on the hook, e.g. "SURPRISING FACTS #12" (strategy 15).
+    Each topic comes up every other day, so this counts its own episodes."""
+    day = day or dt.date.today()
+    return max(1, (day - LAUNCH).days // 2 + 1)
+
+
 def pillar_script(pillar, recent=""):
     import random
     from . import versus
     if pillar == "paid vs free" or (pillar == versus.TOPIC and
                                     versus.is_versus_day(dt.date.today().toordinal())):
         return versus.script()
+    from . import fakefact
+    if pillar == "fake fact" or (pillar == fakefact.TOPIC and
+                                 fakefact.is_fake_day(dt.date.today().toordinal())):
+        return fakefact.script()
     angles = ANGLES.get(pillar)
     if angles:
         rnd = random.Random(dt.date.today().toordinal() * 31 + len(pillar))
@@ -159,7 +173,7 @@ def pillar_script(pillar, recent=""):
     label = topic.upper()
     tag = TAGS.get(topic, topic.split()[0].upper())
     segments = [{"kind": "hook", "voice": data["hook"], "headline": data["hook"].upper(),
-                 "sub": label, "label": label}]
+                 "sub": f"{label} #{series_number()}", "label": label}]
     for i, b in enumerate(data["beats"], 1):
         segments.append({"kind": "story", "n": i, "total": len(data["beats"]),
                          "tag": tag, "source": "", "label": label, **b})
