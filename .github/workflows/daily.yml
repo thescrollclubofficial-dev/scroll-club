@@ -3,9 +3,10 @@ name: Daily Scroll Club video
 on:
   schedule:
     # Times are UTC. Central Standard Time = UTC-6 (one hour later in summer).
-    - cron: "0 14 * * *"  # 8 AM Central  -> morning news Briefing
-    - cron: "0 18 * * *"  # 12 PM Central -> midday topic
-    - cron: "0 1 * * *"   # 7 PM Central  -> evening topic
+    # Minute 7, not 0: GitHub queues top-of-the-hour jobs the longest.
+    - cron: "7 14 * * *"  # 8 AM Central  -> morning news Briefing
+    - cron: "7 18 * * *"  # 12 PM Central -> midday topic
+    - cron: "7 1 * * *"   # 7 PM Central  -> evening topic
   workflow_dispatch:
     inputs:
       pillar:
@@ -65,9 +66,9 @@ jobs:
         run: |
           ARGS=()
           case "$CRON" in
-            "0 14 * * *") SLOT=morning ;;
-            "0 18 * * *") SLOT=midday ;;
-            "0 1 * * *")  SLOT=evening ;;
+            "7 14 * * *") SLOT=morning ;;
+            "7 18 * * *") SLOT=midday ;;
+            "7 1 * * *")  SLOT=evening ;;
             *) SLOT="${SLOT_INPUT:-morning}" ;;
           esac
           ARGS+=(--slot "$SLOT")
