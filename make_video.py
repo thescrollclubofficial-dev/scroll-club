@@ -6,6 +6,7 @@ Examples:
   python make_video.py --pillar news --post # make it AND post to Instagram
   python make_video.py --slot midday --youtube  # make it AND upload to YouTube Shorts
   python make_video.py --script my.json     # render a hand-written script
+  python make_video.py --pillar "aesthetic clips"  # calm stock-footage loop + quote
 """
 import argparse
 import datetime as dt
@@ -16,8 +17,11 @@ from scroll_club import news, render, writer
 
 # Three posts a day:
 #   morning -> The Scroll Club Briefing (news), every day
-#   midday / evening -> two different topics from ROTATION, changing daily
+#   midday / evening -> two different topics from VIDEO_ROTATION, changing daily
 ROTATION = ["surprising facts", "AI and tech tips", "money and life hacks", "motivation"]
+# Reels also rotate in calm "aesthetic clips" (stock footage + quote, scroll_club/ambient.py).
+# Carousels keep using ROTATION.
+VIDEO_ROTATION = ROTATION + ["aesthetic clips"]
 
 
 def pillar_for(slot, day=None):
@@ -26,8 +30,8 @@ def pillar_for(slot, day=None):
     if slot == "morning":
         return "news"
     if slot == "midday":
-        return ROTATION[(2 * n) % len(ROTATION)]
-    return ROTATION[(2 * n + 1) % len(ROTATION)]  # evening
+        return VIDEO_ROTATION[(2 * n) % len(VIDEO_ROTATION)]
+    return VIDEO_ROTATION[(2 * n + 1) % len(VIDEO_ROTATION)]  # evening
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
 
@@ -44,21 +48,30 @@ def main():
 
     pillar = args.pillar or pillar_for(args.slot)
     print(f"[plan] slot={args.slot} topic={pillar}")
-    if args.script:
+    os.makedirs(OUT, exist_ok=True)
+    if pillar.lower() in ("aesthetic clips", "aesthetic", "ambient"):
+        from scroll_club import ambient
+        pillar = ambient.TOPIC
+        video, caption = ambient.make(os.path.join(OUT, f"{dt.date.today().isoformat()}-aesthetic.mp4"))
+        script = {"caption": caption}
+        with open(video[:-4] + "-caption.txt", "w") as f:
+            f.write(caption)
+        print("\nCAPTION:\n" + caption)
+    elif args.script:
         script = json.load(open(args.script))
     elif pillar == "news":
         script = writer.news_script(news.fetch_headlines())
     else:
         script = writer.pillar_script(pillar)
 
-    os.makedirs(OUT, exist_ok=True)
-    stem = f"{dt.date.today().isoformat()}-{script.get('title', 'video')}"
-    video = render.render(script, os.path.join(OUT, stem + ".mp4"))
-    with open(os.path.join(OUT, stem + ".json"), "w") as f:
-        json.dump(script, f, indent=2)
-    with open(os.path.join(OUT, stem + "-caption.txt"), "w") as f:
-        f.write(script["caption"])
-    print("\nCAPTION:\n" + script["caption"])
+    if "segments" in script:
+        stem = f"{dt.date.today().isoformat()}-{script.get('title', 'video')}"
+        video = render.render(script, os.path.join(OUT, stem + ".mp4"))
+        with open(os.path.join(OUT, stem + ".json"), "w") as f:
+            json.dump(script, f, indent=2)
+        with open(os.path.join(OUT, stem + "-caption.txt"), "w") as f:
+            f.write(script["caption"])
+        print("\nCAPTION:\n" + script["caption"])
 
     if args.post:
         from scroll_club import instagram
