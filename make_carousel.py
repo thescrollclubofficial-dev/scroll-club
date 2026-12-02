@@ -7,6 +7,7 @@ Examples:
   python make_carousel.py --reel                # also render the 7-second reel
   python make_carousel.py --post-static         # also publish the checklist image
   python make_carousel.py --file my.json        # render a hand-written carousel
+  python make_carousel.py --style tweet         # white "tweet screenshot" slides
 """
 import argparse
 import datetime as dt
@@ -33,6 +34,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--topic", help="e.g. 'surprising facts' (default: today's rotation)")
     ap.add_argument("--file", help="render a ready-made carousel JSON instead")
+    ap.add_argument("--style", choices=["auto", "classic", "tweet"], default="auto",
+                    help="slide design: dark 'classic' or white 'tweet' look (auto alternates daily)")
     ap.add_argument("--reel", action="store_true", help="also render the 7-second reel")
     ap.add_argument("--post", action="store_true", help="publish the carousel to Instagram")
     ap.add_argument("--post-static", action="store_true", help="publish the checklist image")
@@ -47,7 +50,12 @@ def main():
         c = carousel.write(args.topic or topic_for(day), day.toordinal())
     stem = f"{day.isoformat()}-carousel"
     folder = os.path.join(OUT, stem)
-    slides = carousel.render_carousel(c, folder, stem)
+    style = args.style
+    if style == "auto":
+        from scroll_club import tweetcard
+        style = "tweet" if tweetcard.is_tweet_day(day.toordinal()) else "classic"
+    print(f"[carousel] style: {style}")
+    slides = carousel.render_carousel(c, folder, stem, style)
     static = carousel.render_static(c, os.path.join(OUT, f"{stem}-static.jpg"))
     cap = carousel.caption(c)
     json.dump(c, open(os.path.join(OUT, stem + ".json"), "w"), indent=2)
