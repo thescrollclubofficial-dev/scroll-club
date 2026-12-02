@@ -69,3 +69,111 @@ python make_video.py --slot midday --post      # make the midday video and post 
 ```
 Before running, set the environment variables `IG_USER_ID`, `IG_ACCESS_TOKEN`, `ANTHROPIC_API_KEY`.
 Videos are saved in the `output/` folder.
+
+---
+
+## YouTube Shorts (same videos, second platform)
+
+The robot can also upload every video to YouTube as a Short. It is **off** until you add the keys below.
+Title = the video's hook + `#Shorts`, description = the Instagram caption.
+
+**Uploads start as Private.** Google keeps videos from unaudited apps private, so each day you open
+YouTube Studio → Content → press **Publish** (or set visibility to Public). Once Google audits the app
+you can set `YT_PRIVACY=public`.
+
+### One-time setup (about 15 minutes)
+
+1. **Make the channel:** sign in to youtube.com with the Google account you want → profile picture →
+   **Create a channel** → name it *The Scroll Club*.
+2. **Google Cloud project:** https://console.cloud.google.com → New project → name `scroll-club`.
+3. **Turn on the API:** APIs & Services → Library → search **YouTube Data API v3** → Enable.
+4. **Sign-in screen:** APIs & Services → OAuth consent screen (Google Auth Platform) → External →
+   app name *Scroll Club Poster*, your email → Save. Under **Audience**, press **Publish app**
+   (status "In production"). If you leave it in "Testing", the key stops working after 7 days.
+5. **Client key:** Clients (Credentials) → Create client → **Desktop app** → copy the
+   *Client ID* and *Client secret*.
+6. **Get your refresh token** on your own computer (Python 3 only, nothing to install):
+   ```
+   python youtube_auth.py YOUR_CLIENT_ID YOUR_CLIENT_SECRET
+   ```
+   Pick the channel's Google account. Google shows "Google hasn't verified this app" → **Advanced**
+   → **Go to Scroll Club Poster** → allow. The terminal prints `YT_REFRESH_TOKEN`.
+7. **Save in GitHub:** Settings → Secrets and variables → Actions → New repository secret:
+   `YT_CLIENT_ID`, `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN`.
+
+### Use it
+
+- **Test once:** Actions → Daily Scroll Club video → Run workflow → tick **Upload to YouTube Shorts?**
+- **Every day automatically:** Variables tab → add `YT_POST` = `true` (`false` turns it off).
+- **Visibility:** optional variable `YT_PRIVACY` = `private` (default), `unlisted` or `public`.
+- **On your computer:** set the three `YT_` variables, then `python make_video.py --slot midday --youtube`.
+
+If a YouTube upload fails, the Instagram post still goes out; the error shows in the run's log.
+Daily limit: the free API quota allows about 6 uploads a day (3 is fine).
+
+---
+
+## Comment-keyword DM bot ("comment TOOLS and I'll DM you")
+
+When someone comments a keyword on a post from the last 7 days, the bot sends them a DM
+(an Instagram "private reply") and answers under the comment with "Sent! Check your DMs".
+Each comment is answered once, and each person gets each offer once.
+
+| Topic | Keyword | What they get by DM |
+|-------|---------|---------------------|
+| AI & tech tips | TOOLS | 10 free AI tools |
+| Money & life hacks | BUDGET | 5-step budget starter |
+| Surprising facts | FACTS | 5 bonus facts |
+| Motivation | READY | 7-day discipline challenge |
+
+Edit keywords and DM texts in `scroll_club/offers.py`. News has no keyword.
+
+**One switch:** repo variable `AUTO_DM`.
+- `true` = the bot checks comments every 30 minutes and sends DMs, **and** topic videos end on
+  "Comment TOOLS and I'll DM you…" instead of a question.
+- missing or `false` = nothing is sent and videos keep their normal question ending.
+
+**Run it yourself:** Actions → **Comment keyword DMs** → Run workflow → choose
+`check` (tests the key, sends nothing), `dry-run` (lists who *would* get a DM) or `send`.
+On your computer: `python dm_bot.py --check`, `python dm_bot.py`, `python dm_bot.py --send`.
+Who was already answered is saved in `state/dm_log.json`.
+
+**One-time Meta setup before it can send:**
+1. developers.facebook.com → My Apps → **Scroll Club Poster** → add the permissions
+   `instagram_manage_comments` and `instagram_manage_messages` (plus `pages_messaging` if asked).
+2. Generate a new token with those permissions and replace `IG_ACCESS_TOKEN` in GitHub.
+3. On the phone, in @thescrollclub.official: Settings → Messages and story replies →
+   Message controls → Connected tools → turn on **Allow access to messages**.
+4. Test: from your personal account, comment `TOOLS` on a recent Scroll Club post, then run the
+   workflow with `send`. While the Meta app is in development mode, DMs only reach accounts that
+   have a role on the app (add your personal account as an Instagram tester).
+5. To DM everyone, Meta must approve the app (App Review → request Advanced Access for
+   `instagram_manage_comments` and `instagram_manage_messages`). Then set `AUTO_DM` = `true`.
+6. If Meta says messages must come from the Facebook Page, add a repo variable `DM_SENDER_ID`
+   with the Page id.
+
+---
+
+## Carousels (one a day, 4 PM Central)
+
+Workflow **Daily Scroll Club carousel** makes, from one idea:
+1. an **8-slide carousel** (cover, 5 ideas, a "save this" checklist, a 5-word question),
+2. the checklist as a **single image post**,
+3. a **7-second reel** (cover as hook + the first idea).
+
+Topics rotate through the same 4 topics as the Reels (offset so it differs from midday).
+Free mode uses `scroll_club/carousel_bank.py` (12 ready-made carousels); with `ANTHROPIC_API_KEY`
+Claude writes a fresh one every day. Edit the look in `scroll_club/carousel.py`.
+
+**Run it yourself:** Actions → **Daily Scroll Club carousel** → Run workflow. Tick
+**Post** to publish; leave it empty to only download the images (Artifacts → `carousel-N`).
+Automatic daily posting follows the same `AUTO_POST` switch as the Reels.
+
+On your computer: `python make_carousel.py` (images only), `--topic motivation`, `--reel`, `--post`.
+
+**Why there's a second repo:** Instagram only accepts carousel photos from a public web link.
+The slides are uploaded to the small **public** repo `scroll-club-media` (images only, no code).
+- Variable `MEDIA_REPO` = `thescrollclubofficial-dev/scroll-club-media`
+- Secret `MEDIA_TOKEN` = a fine-grained GitHub token, access to **only** that repo,
+  permission **Contents: Read and write**. If it expires, make a new one the same way:
+  github.com → Settings → Developer settings → Fine-grained tokens → Generate new token.
