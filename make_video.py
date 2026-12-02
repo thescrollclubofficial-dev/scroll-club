@@ -29,6 +29,10 @@ def pillar_for(slot, day=None):
     n = day.toordinal()
     if slot == "morning":
         return "news"
+    from scroll_club import rotation  # leans toward what the weekly report says works
+    if rotation.tuned(VIDEO_ROTATION):
+        midday, evening = rotation.daily_pair(VIDEO_ROTATION, day)
+        return midday if slot == "midday" else evening
     if slot == "midday":
         return VIDEO_ROTATION[(2 * n) % len(VIDEO_ROTATION)]
     return VIDEO_ROTATION[(2 * n + 1) % len(VIDEO_ROTATION)]  # evening
