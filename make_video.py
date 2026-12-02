@@ -1,7 +1,7 @@
 """The Scroll Club — make today's Reel and (optionally) post it.
 
 Examples:
-  python make_video.py                      # today's pillar (see SCHEDULE), video only
+  python make_video.py --slot midday        # today's midday topic, video only
   python make_video.py --pillar news        # news briefing, video only
   python make_video.py --pillar news --post # make it AND post to Instagram
   python make_video.py --script my.json     # render a hand-written script
@@ -13,11 +13,20 @@ import os
 
 from scroll_club import news, render, writer
 
-# Which pillar to post each weekday (Mon=0). News every day is also fine.
-SCHEDULE = {
-    0: "news", 1: "AI and tech tips", 2: "news", 3: "surprising facts",
-    4: "news", 5: "money and life hacks", 6: "motivation",
-}
+# Three posts a day:
+#   morning -> The Scroll Club Briefing (news), every day
+#   midday / evening -> two different topics from ROTATION, changing daily
+ROTATION = ["surprising facts", "AI and tech tips", "money and life hacks", "motivation"]
+
+
+def pillar_for(slot, day=None):
+    day = day or dt.date.today()
+    n = day.toordinal()
+    if slot == "morning":
+        return "news"
+    if slot == "midday":
+        return ROTATION[(2 * n) % len(ROTATION)]
+    return ROTATION[(2 * n + 1) % len(ROTATION)]  # evening
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
 
@@ -25,11 +34,14 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pillar", help="news, or any topic e.g. 'surprising facts'")
+    ap.add_argument("--slot", choices=["morning", "midday", "evening"], default="evening",
+                    help="which daily slot (picks the topic) when --pillar is not given")
     ap.add_argument("--script", help="render a ready-made script JSON instead")
     ap.add_argument("--post", action="store_true", help="publish to Instagram")
     args = ap.parse_args()
 
-    pillar = args.pillar or SCHEDULE[dt.datetime.now().weekday()]
+    pillar = args.pillar or pillar_for(args.slot)
+    print(f"[plan] slot={args.slot} topic={pillar}")
     if args.script:
         script = json.load(open(args.script))
     elif pillar == "news":
