@@ -132,7 +132,7 @@ def draw_segment(base, seg, t, dur, words, progress):
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(img, "RGBA")
     kind = seg["kind"]
-    label = "DAILY BRIEFING" if seg.get("source") or kind != "story" else seg.get("tag", "")
+    label = seg.get("label") or "DAILY BRIEFING"
     draw_header(d, progress, label)
     a = ease(t / 0.35)
     off = int((1 - a) * 70)
