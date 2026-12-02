@@ -42,7 +42,7 @@ GitHub project → **Settings → Secrets and variables → Actions → Variable
 |------|------------|
 | `IG_USER_ID` | Your Instagram account ID (17841443984817376) |
 | `IG_ACCESS_TOKEN` | Posting key from Meta. This kind never expires. |
-| `ANTHROPIC_API_KEY` | *(to add)* Claude key from platform.claude.com. Needed for the non-news topics and better news scripts. About 1 cent per video. |
+| `ANTHROPIC_API_KEY` | *(optional)* Claude key from platform.claude.com. Without it the robot runs in **free mode**: news uses the headlines directly and topic videos use ~60 ready-made scripts in `scroll_club/bank.py` (about a month before they repeat). With it, every script is freshly written. About 1 cent per video. |
 
 To add or replace one: GitHub project → Settings → Secrets and variables → Actions → **New repository secret**.
 
@@ -54,6 +54,7 @@ then replace `IG_ACCESS_TOKEN` in GitHub.
 
 - **Topics / rotation:** edit `ROTATION` in `make_video.py`
 - **Topic ideas per niche:** edit `ANGLES` in `scroll_club/writer.py`
+- **Free-mode scripts:** add or edit entries in `scroll_club/bank.py`
 - **Times:** the `cron` lines in `.github/workflows/daily.yml` (they are in UTC; Central = UTC−6)
 - **Voice:** set `SCROLL_CLUB_VOICE` (e.g. `af_heart`, `am_adam`, `bf_emma`)
 - **Music:** add royalty-free `.mp3` files to `assets/music/`. Instagram's API can't add Instagram-library songs.
