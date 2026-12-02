@@ -106,15 +106,34 @@ def _template_news(headlines):
     return {"stories": stories, "caption": caption}
 
 
+# Sub-angles keep each topic fresh day to day.
+ANGLES = {
+    "surprising facts": ["space", "the human body", "animals", "history", "oceans", "food",
+                         "language", "geography", "inventions", "psychology"],
+    "AI and tech tips": ["a free AI tool trick", "a phone shortcut", "a ChatGPT/Claude prompt tip",
+                         "a privacy setting", "a Google search trick", "a laptop productivity hack"],
+    "money and life hacks": ["saving on groceries", "budgeting rule", "subscriptions",
+                             "credit score basics", "travel savings", "a home hack", "a time-saving habit"],
+    "motivation": ["discipline", "consistency", "starting small", "failure", "focus",
+                   "morning routine", "self-belief"],
+}
+
+
 def pillar_script(pillar, recent=""):
+    import random
+    angles = ANGLES.get(pillar)
+    if angles:
+        rnd = random.Random(dt.date.today().toordinal() * 31 + len(pillar))
+        pillar = f"{pillar} (today's angle: {rnd.choice(angles)})"
     data = _claude(PILLAR_PROMPT.format(pillar=pillar, recent=recent or "none"))
     if data is None:
         raise SystemExit("Pillar videos need ANTHROPIC_API_KEY (news works without it).")
+    topic = pillar.split(" (")[0]
     segments = [{"kind": "hook", "voice": data["hook"], "headline": data["hook"].upper(),
-                 "sub": pillar.upper()}]
+                 "sub": topic.upper()}]
     for i, b in enumerate(data["beats"], 1):
         segments.append({"kind": "story", "n": i, "total": len(data["beats"]),
-                         "tag": pillar.upper(), "source": "", **b})
+                         "tag": topic.split()[0].upper(), "source": "", **b})
     segments.append({"kind": "outro", "voice": "Follow The Scroll Club for more.",
                      "headline": "FOLLOW FOR MORE"})
-    return {"segments": segments, "caption": data["caption"], "title": pillar.replace(" ", "-")}
+    return {"segments": segments, "caption": data["caption"], "title": topic.replace(" ", "-")}
