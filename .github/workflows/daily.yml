@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       pillar:
-        description: "news, or a topic like 'surprising facts' (blank = use the slot)"
+        description: "news, aesthetic clips, or a topic like 'surprising facts' (blank = use the slot)"
         required: false
       slot:
         description: "morning (news), midday or evening"
@@ -60,6 +60,8 @@ jobs:
           YT_PRIVACY: ${{ vars.YT_PRIVACY }}
           MANUAL_YT: ${{ inputs.youtube }}
           YT_POST: ${{ vars.YT_POST }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}    # aesthetic clips footage (free)
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}  # optional backup footage source
         run: |
           ARGS=()
           case "$CRON" in
