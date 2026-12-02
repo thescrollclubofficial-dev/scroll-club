@@ -165,6 +165,11 @@ Topics rotate through the same 4 topics as the Reels (offset so it differs from 
 Free mode uses `scroll_club/carousel_bank.py` (12 ready-made carousels); with `ANTHROPIC_API_KEY`
 Claude writes a fresh one every day. Edit the look in `scroll_club/carousel.py`.
 
+**Two looks, alternating daily:** the dark "classic" design, and a white "tweet screenshot" look
+(round yellow-S avatar, name, handle, big plain text: `scroll_club/tweetcard.py`). Pick one with
+the **style** box on Run workflow (`auto`, `classic`, `tweet`) or `--style tweet` on your computer.
+The caption also carries the full list written out, so people can read and save it.
+
 **Run it yourself:** Actions → **Daily Scroll Club carousel** → Run workflow. Tick
 **Post** to publish; leave it empty to only download the images (Artifacts → `carousel-N`).
 Automatic daily posting follows the same `AUTO_POST` switch as the Reels.
@@ -226,6 +231,17 @@ login) saved as `PIXABAY_API_KEY`.
 `--scene "misty forest"` to choose the footage, `--minutes 10` for a long YouTube version).
 
 **Change it:** edit `SCENES` (search words + sound) and `QUOTES` in `scroll_club/ambient.py`.
+
+---
+
+## Depth / scale reels ("what if you dug straight down?")
+
+Some "surprising facts" days, the Reel is a scrolling scale with a big counter: digging to
+the center of the Earth, sinking to the bottom of the ocean, or flying up to the Moon. Each stop
+is one real record read by the free voice (`scroll_club/depth.py`, add more in `SCALES`).
+
+**Run it yourself:** Actions → **Daily Scroll Club video** → Run workflow → pillar `depth`.
+On your computer: `python make_video.py --pillar depth`.
 
 ---
 
