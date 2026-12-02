@@ -75,3 +75,48 @@ def refresh_token():
     r = _check(requests.get(f"{API}/refresh_access_token",
                             params={"grant_type": "ig_refresh_token", "access_token": tok}))
     return r["access_token"]
+
+
+def _wait(API, cid, tok, what):
+    for _ in range(30):
+        s = _check(requests.get(f"{API}/{VERSION}/{cid}",
+                                params={"fields": "status_code", "access_token": tok}))
+        if s.get("status_code") == "FINISHED":
+            return
+        if s.get("status_code") in ("ERROR", "EXPIRED"):
+            raise RuntimeError(f"Instagram could not process the {what}: {s}")
+        time.sleep(5)
+    raise RuntimeError(f"Timed out waiting for Instagram to process the {what}")
+
+
+def post_carousel(image_urls, caption):
+    """Images must be public JPEG URLs (see media_host.py). 2-10 images."""
+    uid, tok = _env()
+    API = _host(tok)
+    children = []
+    for url in image_urls[:10]:
+        c = _check(requests.post(f"{API}/{VERSION}/{uid}/media", data={
+            "image_url": url, "is_carousel_item": "true", "access_token": tok}))
+        children.append(c["id"])
+    for cid in children:
+        _wait(API, cid, tok, "carousel image")
+    c = _check(requests.post(f"{API}/{VERSION}/{uid}/media", data={
+        "media_type": "CAROUSEL", "children": ",".join(children), "caption": caption,
+        "access_token": tok}))
+    _wait(API, c["id"], tok, "carousel")
+    p = _check(requests.post(f"{API}/{VERSION}/{uid}/media_publish",
+                             data={"creation_id": c["id"], "access_token": tok}))
+    print(f"[instagram] published carousel media id {p['id']}")
+    return p["id"]
+
+
+def post_image(image_url, caption):
+    uid, tok = _env()
+    API = _host(tok)
+    c = _check(requests.post(f"{API}/{VERSION}/{uid}/media", data={
+        "image_url": image_url, "caption": caption, "access_token": tok}))
+    _wait(API, c["id"], tok, "image")
+    p = _check(requests.post(f"{API}/{VERSION}/{uid}/media_publish",
+                             data={"creation_id": c["id"], "access_token": tok}))
+    print(f"[instagram] published image media id {p['id']}")
+    return p["id"]
