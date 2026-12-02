@@ -20,6 +20,10 @@ on:
         description: "Post to Instagram?"
         type: boolean
         default: false
+      youtube:
+        description: "Upload to YouTube Shorts?"
+        type: boolean
+        default: false
 
 jobs:
   make:
@@ -49,6 +53,13 @@ jobs:
           MANUAL_POST: ${{ inputs.post }}
           EVENT: ${{ github.event_name }}
           AUTO_POST: ${{ vars.AUTO_POST }}
+          KEYWORD_CTA: ${{ vars.AUTO_DM }}  # videos promise a DM only when the DM bot is on
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_PRIVACY: ${{ vars.YT_PRIVACY }}
+          MANUAL_YT: ${{ inputs.youtube }}
+          YT_POST: ${{ vars.YT_POST }}
         run: |
           ARGS=()
           case "$CRON" in
@@ -61,6 +72,9 @@ jobs:
           if [ -n "$PILLAR" ]; then ARGS+=(--pillar "$PILLAR"); fi
           if [ "$MANUAL_POST" = "true" ] || { [ "$EVENT" = "schedule" ] && [ "$AUTO_POST" = "true" ]; }; then
             ARGS+=(--post)
+          fi
+          if [ "$MANUAL_YT" = "true" ] || { [ "$EVENT" = "schedule" ] && [ "$YT_POST" = "true" ]; }; then
+            ARGS+=(--youtube)
           fi
           python make_video.py "${ARGS[@]}"
       - uses: actions/upload-artifact@v4
