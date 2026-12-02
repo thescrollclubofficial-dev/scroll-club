@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       pillar:
-        description: "news, aesthetic clips, or a topic like 'surprising facts' (blank = use the slot)"
+        description: "news, aesthetic clips, depth, or a topic like 'surprising facts' (blank = use the slot)"
         required: false
       slot:
         description: "morning (news), midday or evening"
