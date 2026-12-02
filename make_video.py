@@ -4,6 +4,7 @@ Examples:
   python make_video.py --slot midday        # today's midday topic, video only
   python make_video.py --pillar news        # news briefing, video only
   python make_video.py --pillar news --post # make it AND post to Instagram
+  python make_video.py --slot midday --youtube  # make it AND upload to YouTube Shorts
   python make_video.py --script my.json     # render a hand-written script
 """
 import argparse
@@ -38,6 +39,7 @@ def main():
                     help="which daily slot (picks the topic) when --pillar is not given")
     ap.add_argument("--script", help="render a ready-made script JSON instead")
     ap.add_argument("--post", action="store_true", help="publish to Instagram")
+    ap.add_argument("--youtube", action="store_true", help="also upload to YouTube Shorts")
     args = ap.parse_args()
 
     pillar = args.pillar or pillar_for(args.slot)
@@ -61,6 +63,15 @@ def main():
     if args.post:
         from scroll_club import instagram
         instagram.post_reel(video, script["caption"])
+
+    if args.youtube:
+        from scroll_club import youtube
+        try:
+            youtube.upload_short(video, script["caption"], topic=pillar)
+        except Exception as e:  # never let YouTube break the Instagram post
+            print(f"[youtube] upload failed: {e}")
+            if not args.post:
+                raise
 
 
 if __name__ == "__main__":
