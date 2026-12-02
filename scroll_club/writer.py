@@ -34,14 +34,17 @@ Headlines:
 """
 
 PILLAR_PROMPT = """You write a 10-15 second faceless Instagram Reel for "The Scroll Club"
-in the content pillar: {pillar}. It must open with a scroll-stopping hook in the
-first 2 seconds, deliver one genuinely useful or surprising, ACCURATE point, and
-end fast. Avoid anything you're not sure is true.
+in the content pillar: {pillar}. Deliver one genuinely useful or surprising,
+ACCURATE point, and end fast. Avoid anything you're not sure is true.
+
+{hook_types}
+
+{retention}
 
 Return ONLY JSON:
-{{"hook": "on-screen hook, max 6 words",
+{{"hook": "on-screen + spoken hook, max 8 words",
   "beats": [{{"headline": "on-screen text, max 7 words", "voice": "spoken sentence"}}, ... 2-3 beats],
-  "caption": "Instagram caption with 6-10 hashtags incl. #thescrollclub"}}
+  "detail": "one extra caption sentence that adds value (not a repeat of the hook)"}}
 Total spoken words across hook+beats: 30-40. Avoid topics used recently: {recent}
 """
 
@@ -79,9 +82,12 @@ def news_script(headlines):
                  "headline": "3 STORIES.\n30 SECONDS.", "sub": _today()}]
     for i, s in enumerate(stories, 1):
         segments.append({"kind": "story", "n": i, "total": len(stories), **s})
-    segments.append({"kind": "outro", "voice": "Follow The Scroll Club for tomorrow's briefing.",
-                     "headline": "FOLLOW FOR DAILY BRIEFINGS"})
-    return {"segments": segments, "caption": data["caption"], "title": "briefing"}
+    segments.append({"kind": "outro",
+                     "voice": "Which story matters most to you? Comment one, two or three. Follow for tomorrow's briefing.",
+                     "headline": "WHICH STORY: 1, 2 OR 3?"})
+    from . import growth
+    cap = data["caption"].rstrip() + "\n\n" + growth.KEYWORDS["news"][0].upper() + growth.KEYWORDS["news"][1:] + "."
+    return {"segments": segments, "caption": cap, "title": "briefing"}
 
 
 def _template_news(headlines):
@@ -134,7 +140,10 @@ def pillar_script(pillar, recent=""):
     topic = pillar.split(" (")[0]
     data = None
     try:
-        data = _claude(PILLAR_PROMPT.format(pillar=pillar, recent=recent or "none"))
+        from . import growth
+        data = _claude(PILLAR_PROMPT.format(pillar=pillar, recent=recent or "none",
+                                            hook_types=growth.HOOK_TYPES,
+                                            retention=growth.RETENTION_RULES))
     except Exception as e:
         print(f"[writer] Claude failed ({e}); using the ready-made script bank")
     if data is None:
@@ -150,6 +159,11 @@ def pillar_script(pillar, recent=""):
     for i, b in enumerate(data["beats"], 1):
         segments.append({"kind": "story", "n": i, "total": len(data["beats"]),
                          "tag": tag, "source": "", "label": label, **b})
-    segments.append({"kind": "outro", "voice": "Follow The Scroll Club for more.",
-                     "headline": "FOLLOW FOR MORE", "label": label})
-    return {"segments": segments, "caption": data["caption"], "title": topic.replace(" ", "-")}
+    from . import growth
+    day = dt.date.today().toordinal()
+    q_text, q_voice = growth.cta(topic, day)
+    segments.append({"kind": "outro", "voice": q_voice + " And follow The Scroll Club.",
+                     "headline": q_text, "label": label})
+    detail = data.get("detail") or (data["beats"][0]["voice"] if data["beats"] else "")
+    caption = growth.caption(topic, data["hook"], q_voice, detail)
+    return {"segments": segments, "caption": caption, "title": topic.replace(" ", "-")}
