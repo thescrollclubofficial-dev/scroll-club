@@ -1,0 +1,44 @@
+# Pages the weekly outlier research watches (strategy 06).
+# One @handle per line under a [topic] header. Topic names must match the
+# daily topics so the winning hooks reach the right scripts.
+# Pages must be public business/creator accounts; others get "skipped" in the report.
+# Edit freely: add pages you like, delete ones that are skipped.
+
+[surprising facts]
+uberfacts
+natgeo
+factsdailyy
+historycoolkids
+scienceisnew
+didyouknowblog
+
+[AI and tech tips]
+iknowig
+the_hootmedia
+shreya.ai.jugaad
+ai.byarsh
+aiwithshivang
+gptprompts.ai
+foundbyharish
+rowancheung
+
+[money and life hacks]
+humphreytalks
+ramit
+thebudgetmom
+thefinancialdiet
+investmentjoy
+daveramsey
+
+[motivation]
+motivationmafia
+thegoodquote
+thinkgrowprosper
+garyvee
+jayshetty
+mindsetofgreatness
+
+[news]
+bbcnews
+nowthis
+ajplus
