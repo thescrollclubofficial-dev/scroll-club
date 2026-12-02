@@ -7,6 +7,7 @@ Examples:
   python make_video.py --slot midday --youtube  # make it AND upload to YouTube Shorts
   python make_video.py --script my.json     # render a hand-written script
   python make_video.py --pillar "aesthetic clips"  # calm stock-footage loop + quote
+  python make_video.py --pillar depth       # "what if you dug straight down?" scale reel
 """
 import argparse
 import datetime as dt
@@ -53,7 +54,16 @@ def main():
     pillar = args.pillar or pillar_for(args.slot)
     print(f"[plan] slot={args.slot} topic={pillar}")
     os.makedirs(OUT, exist_ok=True)
-    if pillar.lower() in ("aesthetic clips", "aesthetic", "ambient"):
+    from scroll_club import depth
+    if pillar.lower() in ("depth", "scale", "what if") or (
+            pillar == depth.TOPIC and not args.script and depth.is_depth_day(dt.date.today().toordinal())):
+        pillar = depth.TOPIC
+        video, caption = depth.make(os.path.join(OUT, f"{dt.date.today().isoformat()}-depth.mp4"))
+        script = {"caption": caption}
+        with open(video[:-4] + "-caption.txt", "w") as f:
+            f.write(caption)
+        print("\nCAPTION:\n" + caption)
+    elif pillar.lower() in ("aesthetic clips", "aesthetic", "ambient"):
         from scroll_club import ambient
         pillar = ambient.TOPIC
         video, caption = ambient.make(os.path.join(OUT, f"{dt.date.today().isoformat()}-aesthetic.mp4"))
