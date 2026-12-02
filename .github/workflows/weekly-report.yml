@@ -1,0 +1,70 @@
+name: Weekly performance report
+
+# Every Monday ~8 AM Central: ranks last week's posts, writes reports/latest.md
+# and nudges the topic mix (state/topic_weights.json) toward what works.
+
+on:
+  schedule:
+    - cron: "17 14 * * 1"  # Mondays ~8:15 AM Central (UTC-6; GitHub may start it late)
+  workflow_dispatch:
+    inputs:
+      tune:
+        description: "Also update the topic mix?"
+        type: boolean
+        default: true
+      days:
+        description: "How many days to look back"
+        default: "7"
+
+permissions:
+  contents: write  # saves the report and topic weights into the repo
+
+concurrency:
+  group: repo-state
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Build the report
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          TZ: America/Chicago
+          TUNE: ${{ github.event_name == 'schedule' || inputs.tune }}
+          DAYS: ${{ inputs.days || '7' }}
+        run: |
+          ARGS=(--days "$DAYS")
+          if [ "$TUNE" != "true" ]; then ARGS+=(--no-tune); fi
+          python weekly_report.py "${ARGS[@]}"
+          cat reports/latest.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Save report and topic mix to the repo
+        run: |
+          git config user.name "scroll-club-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports/ state/topic_weights.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Weekly report $(date +%F)"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          exit 1
+      - name: Copy the report to the media repo (for Claude's Monday summary)
+        if: vars.REPORT_TO_MEDIA != 'false'
+        env:
+          MEDIA_REPO: ${{ vars.MEDIA_REPO }}
+          MEDIA_TOKEN: ${{ secrets.MEDIA_TOKEN }}
+        run: |
+          if [ -z "$MEDIA_TOKEN" ] || [ -z "$MEDIA_REPO" ]; then echo "no media repo, skipped"; exit 0; fi
+          python - <<'PY'
+          import os, shutil
+          from scroll_club import media_host
+          shutil.copy("reports/latest.md", "/tmp/weekly-latest.md")
+          media_host.upload(["/tmp/weekly-latest.md"], "reports")
+          PY
