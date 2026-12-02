@@ -177,3 +177,28 @@ The slides are uploaded to the small **public** repo `scroll-club-media` (images
 - Secret `MEDIA_TOKEN` = a fine-grained GitHub token, access to **only** that repo,
   permission **Contents: Read and write**. If it expires, make a new one the same way:
   github.com → Settings → Developer settings → Fine-grained tokens → Generate new token.
+
+## Weekly viral outlier research (what's working for other pages)
+
+Every **Monday 7 AM Central** a second robot (**Weekly viral outlier research** in the Actions tab)
+reads the last 50 posts of every page in `competitors.txt` and flags the posts that did
+**3x or more** that page's normal engagement. It saves a report in the `research/` folder:
+
+- `research/outliers-DATE.md`: the breakout posts (with links), and which traits they share
+  (Reel vs carousel, list/number hooks, money figures, questions, "comment WORD" calls to action, day posted).
+- `research/latest.json`: the top breakout hooks per topic. When a Claude key is set, the daily
+  scripts get these as "copy the pattern, never the words" inspiration.
+
+**Run it now:** Actions → **Weekly viral outlier research** → **Run workflow**.
+Type page names in the box to check just those pages (the result shows on the run's summary page),
+or leave it blank to check the whole list and save the report.
+
+**Change the pages:** edit `competitors.txt` (one name per line under a topic).
+Pages must be public business/creator accounts; any others appear under "Skipped" in the report.
+
+**If the report says "Application does not have permission":** the Instagram key needs read access.
+In developers.facebook.com → My Apps → **Scroll Club Poster** → Use cases → Instagram API → **API setup with Unified login**
+→ section 2 → **Generate token**, copy it, and replace `IG_ACCESS_TOKEN` in GitHub. (The app already has the
+`instagram_manage_insights`, `pages_show_list` and `pages_read_engagement` permissions added; a new key picks them up.)
+
+On your computer: `python find_outliers.py` (or `python find_outliers.py uberfacts garyvee`).
