@@ -54,6 +54,7 @@ jobs:
           MANUAL_POST: ${{ inputs.post }}
           EVENT: ${{ github.event_name }}
           AUTO_POST: ${{ vars.AUTO_POST }}
+          AUTO_STORY: ${{ vars.AUTO_STORY }}  # also share each post to the Story
           KEYWORD_CTA: ${{ vars.AUTO_DM }}  # videos promise a DM only when the DM bot is on
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
