@@ -57,6 +57,7 @@ jobs:
           POST_REEL: ${{ inputs.post_reel }}
           EVENT: ${{ github.event_name }}
           AUTO_POST: ${{ vars.AUTO_POST }}
+          AUTO_STORY: ${{ vars.AUTO_STORY }}  # also share each post to the Story
         run: |
           ARGS=(--reel)
           if [ -n "$TOPIC" ]; then ARGS+=(--topic "$TOPIC"); fi
