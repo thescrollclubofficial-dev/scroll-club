@@ -68,6 +68,43 @@ def post_reel(video_path, caption, share_to_feed=True):
     return p["id"]
 
 
+def story_on():
+    """Repo variable AUTO_STORY=true: every post is also shared to the Story."""
+    return os.environ.get("AUTO_STORY", "").strip().lower() == "true"
+
+
+def post_story_video(video_path):
+    """Share a vertical video to the Story (resumable upload, like a Reel)."""
+    uid, tok = _env()
+    API = _host(tok)
+    c = _check(requests.post(f"{API}/{VERSION}/{uid}/media", data={
+        "media_type": "STORIES", "upload_type": "resumable", "access_token": tok}))
+    cid = c["id"]
+    upload_uri = c.get("uri") or f"https://rupload.facebook.com/ig-api-upload/{VERSION}/{cid}"
+    size = os.path.getsize(video_path)
+    with open(video_path, "rb") as fh:
+        _check(requests.post(upload_uri, data=fh, headers={
+            "Authorization": f"OAuth {tok}", "offset": "0", "file_size": str(size)}, timeout=600))
+    _wait(API, cid, tok, "story video", tries=60, pause=10)
+    p = _check(requests.post(f"{API}/{VERSION}/{uid}/media_publish",
+                             data={"creation_id": cid, "access_token": tok}))
+    print(f"[instagram] published story id {p['id']}")
+    return p["id"]
+
+
+def post_story_image(image_url):
+    """Share a 1080x1920 JPEG (public URL) to the Story."""
+    uid, tok = _env()
+    API = _host(tok)
+    c = _check(requests.post(f"{API}/{VERSION}/{uid}/media", data={
+        "media_type": "STORIES", "image_url": image_url, "access_token": tok}))
+    _wait(API, c["id"], tok, "story image")
+    p = _check(requests.post(f"{API}/{VERSION}/{uid}/media_publish",
+                             data={"creation_id": c["id"], "access_token": tok}))
+    print(f"[instagram] published story id {p['id']}")
+    return p["id"]
+
+
 def refresh_token():
     """Long-lived tokens last 60 days; this returns a fresh one."""
     _, tok = _env()
@@ -77,15 +114,15 @@ def refresh_token():
     return r["access_token"]
 
 
-def _wait(API, cid, tok, what):
-    for _ in range(30):
+def _wait(API, cid, tok, what, tries=30, pause=5):
+    for _ in range(tries):
         s = _check(requests.get(f"{API}/{VERSION}/{cid}",
                                 params={"fields": "status_code", "access_token": tok}))
         if s.get("status_code") == "FINISHED":
             return
         if s.get("status_code") in ("ERROR", "EXPIRED"):
             raise RuntimeError(f"Instagram could not process the {what}: {s}")
-        time.sleep(5)
+        time.sleep(pause)
     raise RuntimeError(f"Timed out waiting for Instagram to process the {what}")
 
 
