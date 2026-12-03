@@ -80,7 +80,8 @@ def format_of(m):
         try:  # the 4 PM carousel alternates looks by date (make_carousel.py --style auto)
             from .tweetcard import is_tweet_day
             day = parse_time(m["timestamp"]).astimezone(CENTRAL).date()
-            return "carousel: tweet" if is_tweet_day(day.toordinal()) else "carousel: classic"
+            tweet = day >= dt.date(2026, 12, 3) and is_tweet_day(day.toordinal())  # tweet look began Dec 3
+            return "carousel: tweet" if tweet else "carousel: classic"
         except (KeyError, ValueError, ImportError):
             return "carousel"
     if m.get("media_type") == "IMAGE":
