@@ -86,6 +86,8 @@ def format_of(m):
             return "carousel"
     if m.get("media_type") == "IMAGE":
         return "image"
+    if "#truestory" in cap:  # scroll_club/story.py
+        return "reel: true story"
     if topic_of(cap) == "aesthetic clips":
         return "reel: aesthetic"
     for name, starts in STYLES:
