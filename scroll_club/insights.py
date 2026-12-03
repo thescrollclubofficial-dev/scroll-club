@@ -64,11 +64,32 @@ def slot_of(when):
     return "evening"
 
 
+# First caption lines of the special reel formats, so the report can compare them.
+STYLES = [
+    ("depth", ("what if you",)),                                   # scroll_club/depth.py
+    ("spot the fake", ("one of these facts is fake",)),            # scroll_club/fakefact.py
+    ("paid vs free", ("stop paying for these tools", "paid tools vs their free twins",
+                      "save this before you buy software")),       # scroll_club/versus.py
+]
+
+
 def format_of(m):
+    """Post type plus its style, e.g. "reel: depth" or "carousel: tweet"."""
+    cap = (m.get("caption") or "").strip().lower()
     if m.get("media_type") == "CAROUSEL_ALBUM":
-        return "carousel"
+        try:  # the 4 PM carousel alternates looks by date (make_carousel.py --style auto)
+            from .tweetcard import is_tweet_day
+            day = parse_time(m["timestamp"]).astimezone(CENTRAL).date()
+            return "carousel: tweet" if is_tweet_day(day.toordinal()) else "carousel: classic"
+        except (KeyError, ValueError, ImportError):
+            return "carousel"
     if m.get("media_type") == "IMAGE":
         return "image"
+    if topic_of(cap) == "aesthetic clips":
+        return "reel: aesthetic"
+    for name, starts in STYLES:
+        if cap.startswith(starts):
+            return f"reel: {name}"
     return "reel"
 
 
