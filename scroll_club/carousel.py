@@ -249,7 +249,11 @@ def write(topic, day_ordinal, recent=""):
     from . import writer
     data = None
     try:
-        data = writer._claude(PROMPT.format(topic=topic, recent=recent or "none"))
+        from . import roles
+        data = writer._claude(PROMPT.format(topic=topic, recent=recent or "none"),
+                              system=roles.CAROUSEL)
+        if data:
+            data = roles.edit("carousel", data)
     except Exception as e:
         print(f"[carousel] Claude failed ({e}); using the ready-made bank")
     if data is None:
