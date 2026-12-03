@@ -67,6 +67,29 @@ def _claude(prompt):
     return json.loads(m.group(0))
 
 
+REVIEW_PROMPT = """You are a strict short-form video editor. Here is a draft script for a
+10-15 second faceless Reel ({topic}):
+
+{draft}
+
+Find anything a viewer might be confused by, any line where they'd swipe away
+(no reason to keep watching), and any claim that might not be accurate. Then
+return an improved version in EXACTLY the same JSON shape, same length limits.
+If it's already good, return it unchanged. Return ONLY JSON."""
+
+
+def _review(data, topic):
+    """Strategy 23: a second AI pass that critiques the draft like an editor sitting
+    next to you, then fixes it. Only runs when a Claude key is set; never blocks."""
+    try:
+        better = _claude(REVIEW_PROMPT.format(topic=topic, draft=json.dumps(data, indent=1)))
+        if better and better.get("hook") and better.get("beats"):
+            return better
+    except Exception as e:
+        print(f"[writer] review pass skipped ({e})")
+    return data
+
+
 def _today():
     return dt.datetime.now().strftime("%b %-d").upper()
 
@@ -147,6 +170,10 @@ def pillar_script(pillar, recent=""):
     if pillar == "paid vs free" or (pillar == versus.TOPIC and
                                     versus.is_versus_day(dt.date.today().toordinal())):
         return versus.script()
+    from . import story
+    if pillar in ("story", "true story") or (pillar == story.TOPIC and
+                                           story.is_story_day(dt.date.today().toordinal())):
+        return story.script()
     from . import fakefact
     if pillar == "fake fact" or (pillar == fakefact.TOPIC and
                                  fakefact.is_fake_day(dt.date.today().toordinal())):
@@ -161,7 +188,10 @@ def pillar_script(pillar, recent=""):
         from . import growth, outliers
         data = _claude(PILLAR_PROMPT.format(pillar=pillar, recent=recent or "none",
                                             hook_types=growth.HOOK_TYPES + outliers.trending(topic),
-                                            retention=growth.RETENTION_RULES))
+                                            retention=growth.RETENTION_RULES +
+                                            (growth.MOTIVATION_FRAME if topic == "motivation" else "")))
+        if data:
+            data = _review(data, topic)
     except Exception as e:
         print(f"[writer] Claude failed ({e}); using the ready-made script bank")
     if data is None:
@@ -180,6 +210,11 @@ def pillar_script(pillar, recent=""):
     from . import growth
     day = dt.date.today().toordinal()
     q_text, q_voice = growth.cta(topic, day)
+    if topic == "motivation" and not growth.keyword_cta_on():
+        # strategy 23: call out -> attack -> CHALLENGE. End on one thing to do right now.
+        ch = data.get("challenge") or growth.challenge_for(data["hook"])
+        if ch:
+            q_text, q_voice = "YOUR CHALLENGE: " + ch[0], ch[1]
     segments.append({"kind": "outro", "voice": q_voice + " And follow The Scroll Club.",
                      "headline": q_text, "label": label})
     detail = data.get("detail") or (data["beats"][0]["voice"] if data["beats"] else "")
