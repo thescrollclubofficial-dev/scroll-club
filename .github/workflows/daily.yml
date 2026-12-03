@@ -4,9 +4,15 @@ on:
   schedule:
     # Times are UTC. Central Standard Time = UTC-6 (one hour later in summer).
     # Minute 7, not 0: GitHub queues top-of-the-hour jobs the longest.
-    - cron: "7 14 * * *"  # 8 AM Central  -> morning news Briefing
-    - cron: "7 18 * * *"  # 12 PM Central -> midday topic
-    - cron: "7 1 * * *"   # 7 PM Central  -> evening topic
+    # GitHub sometimes skips a scheduled run or starts it hours late, so each slot
+    # has a backup run 45 minutes later. The "Check slot" step below makes sure a
+    # slot posts only once a day and never long after its time.
+    - cron: "7 14 * * *"   # 8 AM Central  -> morning news Briefing
+    - cron: "52 14 * * *"  #   backup
+    - cron: "7 18 * * *"   # 12 PM Central -> midday topic
+    - cron: "52 18 * * *"  #   backup
+    - cron: "7 1 * * *"    # 7 PM Central  -> evening topic
+    - cron: "52 1 * * *"   #   backup
   workflow_dispatch:
     inputs:
       pillar:
@@ -31,26 +37,76 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Check slot (skip duplicates and very late runs)
+        id: slot
+        env:
+          CRON: ${{ github.event.schedule }}
+          SLOT_INPUT: ${{ inputs.slot }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          case "$CRON" in
+            "7 14 * * *"|"52 14 * * *") SLOT=morning ;;
+            "7 18 * * *"|"52 18 * * *") SLOT=midday ;;
+            "7 1 * * *"|"52 1 * * *")   SLOT=evening ;;
+            *) SLOT="${SLOT_INPUT:-morning}" ;;
+          esac
+          DAY=$(TZ=America/Chicago date +%F)
+          HOUR=$(TZ=America/Chicago date +%-H)
+          LATE=false
+          if [ "$EVENT" = "schedule" ]; then
+            case "$SLOT" in
+              morning) [ "$HOUR" -ge 8 ]  && [ "$HOUR" -le 10 ] || LATE=true ;;
+              midday)  [ "$HOUR" -ge 12 ] && [ "$HOUR" -le 14 ] || LATE=true ;;
+              evening) [ "$HOUR" -ge 19 ] && [ "$HOUR" -le 22 ] || LATE=true ;;
+            esac
+          fi
+          echo "slot=$SLOT" >> "$GITHUB_OUTPUT"
+          echo "key=posted-$DAY-$SLOT" >> "$GITHUB_OUTPUT"
+          echo "late=$LATE" >> "$GITHUB_OUTPUT"
+          echo "[slot] $SLOT for $DAY, Central hour $HOUR, too late: $LATE"
+      - name: Was this slot already posted today?
+        id: done
+        if: github.event_name == 'schedule'
+        uses: actions/cache/restore@v4
+        with:
+          path: .posted
+          key: ${{ steps.slot.outputs.key }}
+          lookup-only: true
+      - name: Decide
+        id: gate
+        run: |
+          if [ "${{ steps.slot.outputs.late }}" = "true" ]; then
+            echo "Skipping: GitHub started this run too long after the slot's time."; echo "go=false" >> "$GITHUB_OUTPUT"
+          elif [ "${{ steps.done.outputs.cache-hit }}" = "true" ]; then
+            echo "Skipping: ${{ steps.slot.outputs.slot }} was already posted today."; echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v4
+        if: steps.gate.outputs.go == 'true'
       - uses: actions/setup-python@v5
+        if: steps.gate.outputs.go == 'true'
         with:
           python-version: "3.12"
           cache: pip
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-inter
-      - run: pip install -r requirements.txt
+      - if: steps.gate.outputs.go == 'true'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-inter
+      - if: steps.gate.outputs.go == 'true'
+        run: pip install -r requirements.txt
       - uses: actions/cache@v4
+        if: steps.gate.outputs.go == 'true'
         with:
           path: ~/.cache/kokoro
           key: kokoro-v1.0
       - name: Make video (and post if enabled)
+        if: steps.gate.outputs.go == 'true'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           TZ: America/Chicago
           PILLAR: ${{ inputs.pillar }}
-          SLOT_INPUT: ${{ inputs.slot }}
-          CRON: ${{ github.event.schedule }}
+          SLOT: ${{ steps.slot.outputs.slot }}
           MANUAL_POST: ${{ inputs.post }}
           EVENT: ${{ github.event_name }}
           AUTO_POST: ${{ vars.AUTO_POST }}
@@ -66,12 +122,6 @@ jobs:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}  # optional backup footage source
         run: |
           ARGS=()
-          case "$CRON" in
-            "7 14 * * *") SLOT=morning ;;
-            "7 18 * * *") SLOT=midday ;;
-            "7 1 * * *")  SLOT=evening ;;
-            *) SLOT="${SLOT_INPUT:-morning}" ;;
-          esac
           ARGS+=(--slot "$SLOT")
           if [ -n "$PILLAR" ]; then ARGS+=(--pillar "$PILLAR"); fi
           if [ "$MANUAL_POST" = "true" ] || { [ "$EVENT" = "schedule" ] && [ "$AUTO_POST" = "true" ]; }; then
@@ -81,7 +131,17 @@ jobs:
             ARGS+=(--youtube)
           fi
           python make_video.py "${ARGS[@]}"
+      - name: Remember this slot is done for today
+        if: steps.gate.outputs.go == 'true' && (github.event_name == 'schedule' || inputs.post)
+        run: mkdir -p .posted && echo "${{ steps.slot.outputs.key }}" > .posted/done
+      - uses: actions/cache/save@v4
+        if: steps.gate.outputs.go == 'true' && (github.event_name == 'schedule' || inputs.post)
+        continue-on-error: true
+        with:
+          path: .posted
+          key: ${{ steps.slot.outputs.key }}
       - uses: actions/upload-artifact@v4
+        if: steps.gate.outputs.go == 'true'
         with:
           name: video-${{ github.run_number }}
           if-no-files-found: ignore
