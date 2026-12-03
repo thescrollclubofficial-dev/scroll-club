@@ -7,7 +7,7 @@ import tempfile
 import wave
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from . import voice
 
@@ -21,6 +21,13 @@ WHITE = (255, 255, 255)
 MUTED = (154, 163, 181)
 INK = (10, 13, 24)
 HANDLE = os.environ.get("SCROLL_CLUB_HANDLE", "@thescrollclub.official")
+# Strategy 23 (Mathis / Bolt Motivation): a strong, always-the-same look works like a
+# thumbnail in the feed: glowing captions + a fixed watermark, plus a small pop-up
+# that slides out just above the watermark (his "want to edit like this? link in bio"
+# spot). Set SCROLL_CLUB_POPUP to change the text, or to "" to turn the pop-up off.
+POPUP = os.environ.get("SCROLL_CLUB_POPUP", "FOLLOW FOR MORE")
+WATERMARK_Y = 1545   # kept above Instagram's bottom caption/username overlay
+POPUP_WINDOW = (0.45, 0.70)  # share of the video when the pop-up shows
 
 _font_cache = {}
 
@@ -118,6 +125,7 @@ def draw_captions(d, words, t, y=1240):
         cur_w = cur_w + (space if cur else 0) + wdt
         cur.append(i)
     lines.append((cur, cur_w))
+    glow = None
     for li, (ids, lw) in enumerate(lines):
         x = (W - lw) / 2
         for i in ids:
@@ -125,13 +133,53 @@ def draw_captions(d, words, t, y=1240):
             col = ACCENT if gi == idx else WHITE
             d.text((x, y + li * 96), text_words[i], font=fnt, fill=col,
                    stroke_width=6, stroke_fill=INK)
+            if gi == idx:
+                glow = (x, y + li * 96, text_words[i], fnt)
             x += widths[i] + space
+    return glow
 
 
-def draw_segment(base, seg, t, dur, words, progress):
+def add_glow(base, glow, color=ACCENT, radius=16, strength=2):
+    """Soft neon glow behind the highlighted caption word (drawn under the text)."""
+    if not glow:
+        return base
+    x, y, text, fnt = glow
+    layer = Image.new("RGBA", base.size, (0, 0, 0, 0))
+    ImageDraw.Draw(layer).text((x, y), text, font=fnt, fill=color + (255,), stroke_width=10,
+                               stroke_fill=color + (255,))
+    layer = layer.filter(ImageFilter.GaussianBlur(radius))
+    for _ in range(strength):
+        base = Image.alpha_composite(base, layer)
+    return base
+
+
+def draw_brand(d, t_total, total):
+    """Fixed watermark + the pop-up above it (not on the outro, which shows the handle)."""
+    fw = font("Bold", 32)
+    tw = d.textlength(HANDLE, font=fw)
+    d.text(((W - tw) / 2, WATERMARK_Y), HANDLE, font=fw, fill=(255, 255, 255, 150),
+           stroke_width=3, stroke_fill=(10, 13, 24, 160))
+    if not POPUP or not total:
+        return
+    p0, p1 = POPUP_WINDOW[0] * total, POPUP_WINDOW[1] * total
+    if not (p0 <= t_total <= p1):
+        return
+    k = min(ease((t_total - p0) / 0.3), ease((p1 - t_total) / 0.3))
+    fp = font("Black", 34)
+    pw = d.textlength(POPUP, font=fp) + 48
+    py = WATERMARK_Y - 70 + int((1 - k) * 30)
+    d.rounded_rectangle([(W - pw) / 2, py, (W + pw) / 2, py + 56], radius=28,
+                        fill=ACCENT + (int(255 * k),))
+    d.text(((W - pw) / 2 + 24, py + 9), POPUP, font=fp, fill=INK + (int(255 * k),))
+
+
+def draw_segment(base, seg, t, dur, words, progress, t_total=0.0, total=0.0):
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(img, "RGBA")
     kind = seg["kind"]
+    glow = None
+    if kind != "outro":
+        draw_brand(d, t_total, total)
     label = seg.get("label") or "DAILY BRIEFING"
     draw_header(d, progress, label)
     a = ease(t / 0.35)
@@ -163,7 +211,7 @@ def draw_segment(base, seg, t, dur, words, progress):
         if seg.get("source"):
             pill(d, 80, y + 24, f"SOURCE: {seg['source'].upper()}", font("SemiBold", 30),
                  (255, 255, 255, 34), MUTED)
-        draw_captions(d, words, t)
+        glow = draw_captions(d, words, t)
     elif kind == "versus":
         # PAID tool (crossed out) vs FREE alternative, free side pops in after 0.6s
         y0 = 640 + off
@@ -186,7 +234,22 @@ def draw_segment(base, seg, t, dur, words, progress):
             for ln in wrap(d, seg["free"], ff, colw)[:3]:
                 d.text((xr, y), ln, font=ff, fill=(255, 255, 255, int(255 * b)))
                 y += 96
-        draw_captions(d, words, t)
+        glow = draw_captions(d, words, t)
+    elif kind == "payoff":
+        # the moment it all pays off (story.py): big glowing yellow text, pops in
+        pill(d, W / 2, 470 + off, seg.get("tag", "THE PAYOFF"), font("Bold", 34), WHITE, INK,
+             anchor_center=True)
+        s_ = 0.9 + 0.1 * ease(t / 0.25)
+        fnt = font("Black", int(110 * s_))
+        lines = wrap(d, seg["headline"], fnt, W - 160)[:4]
+        y = 760 - len(lines) * 62
+        for ln in lines:
+            lw = d.textlength(ln, font=fnt)
+            glow_ln = ((W - lw) / 2, y, ln, fnt)
+            base = add_glow(base, glow_ln, radius=22, strength=1)
+            d.text(((W - lw) / 2, y), ln, font=fnt, fill=ACCENT)
+            y += int(128 * s_)
+        glow = draw_captions(d, words, t)
     elif kind == "outro":
         fnt = font("Black", 96)
         y = 700 + off
@@ -195,6 +258,8 @@ def draw_segment(base, seg, t, dur, words, progress):
             d.text(((W - lw) / 2, y), ln, font=fnt, fill=WHITE)
             y += 116
         pill(d, W / 2, y + 40, HANDLE, font("Bold", 44), ACCENT, INK, anchor_center=True)
+    if glow:
+        base = add_glow(base, glow)
     return Image.alpha_composite(base, img)
 
 
@@ -231,7 +296,8 @@ def render(script, out_path):
         cmd += ["-stream_loop", "-1", "-i", random.choice(music),
                 "-filter_complex", "[2:a]volume=0.12[m];[1:a][m]amix=inputs=2:duration=first[a]",
                 "-map", "0:v", "-map", "[a]"]
-    cmd += ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
+    cmd += ["-c:v", "libx264", "-preset", "medium", "-crf", "17", "-profile:v", "high",
+            "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-shortest",
             "-movflags", "+faststart", out_path]
     ff = subprocess.Popen(cmd, stdin=subprocess.PIPE)
@@ -244,7 +310,7 @@ def render(script, out_path):
         lt = t - seg_starts[i]
         pan = int(300 + 280 * np.sin(t / total * np.pi * 1.5))
         base = Image.fromarray(bg[pan:pan + H]).convert("RGBA")
-        frame = draw_segment(base, segs[i], lt, durs[i], timings[i], t / total)
+        frame = draw_segment(base, segs[i], lt, durs[i], timings[i], t / total, t, total)
         ff.stdin.write(frame.convert("RGB").tobytes())
     ff.stdin.close()
     if ff.wait() != 0:
