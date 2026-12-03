@@ -7,6 +7,8 @@ see /Instagram/01..03 and 09 in the project folder for where each rule came from
 02 Engagement CTA    : end on a question people can answer in 5 words or less.
                        When KEYWORD_CTA=true (the DM bot is switched on), topic videos
                        end on "comment WORD and I'll DM you" instead; see offers.py.
+23 Story structure   : hook = most dramatic moment first, tension until the end,
+                       motivation ends on a challenge (story.py has the true-story reels).
 03 Search keywords   : every caption repeats the same plain-language niche keywords
                        so Instagram knows who to show the page to; 5 focused hashtags.
 """
@@ -18,13 +20,46 @@ HOOK_TYPES = """Pick ONE of these hook types (rotate, don't always use the same 
 - TENSION: something is at stake right now ("You're losing money every time you...")
 - COUNTERINTUITIVE: a claim that sounds wrong but is true ("Bananas are berries. Strawberries aren't.")
 - NAMED FEELING: name the viewer's exact feeling ("That 3pm crash isn't laziness.")
-- OPEN LOOP: start a story the viewer can't close without watching ("This tiny setting changes everything...")"""
+- OPEN LOOP: start a story the viewer can't close without watching ("This tiny setting changes everything...")
+- ACTION FIRST: open on the most dramatic moment, then go back for the context ("His hamstring snapped mid-race.")"""
 
 RETENTION_RULES = """Retention rules:
 - The hook must work with the sound OFF (it is also the on-screen text).
 - Every line must create a reason to hear the next one. Cut any line that doesn't.
 - Deliver the payoff in the 2nd beat; never save it for after the CTA.
-- Short words, no intros like "Hey guys" or "In this video"."""
+- Short words, no intros like "Hey guys" or "In this video".
+- Keep tension: until the last beat the viewer must not be sure how it ends.
+  The moment it feels certain, they swipe."""
+
+# 23 (Mathis / Bolt Motivation interview) -----------------------------------
+MOTIVATION_FRAME = """
+Motivation structure (not a story): CALL OUT -> ATTACK -> CHALLENGE.
+- Hook calls the viewer out directly ("You keep saying tomorrow.").
+- Beats press on that pain point, plainly, no yelling.
+- Also return "challenge": ["max 5 words on screen", "one spoken sentence: a small thing to do right now"]."""
+
+# Free-mode challenge endings for the ready-made motivation scripts in bank.py.
+CHALLENGES = {
+    "One percent better every day.": ("ONE 1% ACTION TODAY", "Your challenge: pick one tiny thing and do it better today."),
+    "Motivation fades. Discipline stays.": ("10 MINUTES, NO EXCUSES", "Your challenge: do ten minutes of the thing you've been avoiding, right now."),
+    "Start before you're ready.": ("START IT TODAY", "Your challenge: take the first messy step today, not Monday."),
+    "Compare yourself to yesterday.": ("BEAT YESTERDAY", "Your challenge: beat yesterday's version of you at one thing today."),
+    "Failure is just information.": ("TRY AGAIN TODAY", "Your challenge: retry the thing that didn't work, with one change."),
+    "Never skip twice.": ("DON'T SKIP TODAY", "Your challenge: if you missed yesterday, show up today, even for five minutes."),
+    "Do the hardest task first.": ("HARDEST THING FIRST", "Your challenge: tomorrow, do the hardest task before you open your phone."),
+    "Done is better than perfect.": ("SHIP ONE THING", "Your challenge: finish and share one thing today, even if it isn't perfect."),
+    "Consistency beats intensity.": ("7 DAYS IN A ROW", "Your challenge: do it for seven days in a row. Small is fine."),
+    "Want more focus? Move your phone.": ("PHONE IN OTHER ROOM", "Your challenge: put your phone in another room for the next twenty-five minutes."),
+    "Progress is quiet.": ("KEEP GOING TODAY", "Your challenge: do today's work even if no one sees it."),
+    "You don't need permission.": ("START WITHOUT ASKING", "Your challenge: start the thing you've been waiting for permission to do."),
+    "Rest is part of the work.": ("SLEEP ON TIME", "Your challenge: go to bed on time tonight. That's the work."),
+    "Ten pages a day.": ("READ 10 PAGES", "Your challenge: read ten pages before you sleep tonight."),
+    "Your future self is watching.": ("ONE CHOICE FOR FUTURE YOU", "Your challenge: make one choice today your future self will thank you for."),
+}
+
+
+def challenge_for(hook):
+    return CHALLENGES.get(hook)
 
 # 02 ------------------------------------------------------------------------
 QUESTIONS = {
