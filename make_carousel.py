@@ -70,9 +70,18 @@ def main():
 
     if args.post or args.post_static:
         from scroll_club import instagram, media_host
-        urls = media_host.upload(slides + [static], day.isoformat())
+        story = args.post and instagram.story_on()  # repo variable AUTO_STORY
+        extra = [carousel.story_image(slides[0], os.path.join(OUT, f"{stem}-story.jpg"))] if story else []
+        urls = media_host.upload(slides + [static] + extra, day.isoformat())
+        if extra:
+            story_url = urls.pop()
         if args.post:
             instagram.post_carousel(urls[:-1], cap)
+            if extra:
+                try:
+                    instagram.post_story_image(story_url)
+                except Exception as e:  # never let the Story break the post
+                    print(f"::warning::Story share failed: {e}")
         if args.post_static:
             instagram.post_image(urls[-1], cap)
     if args.post_reel and reel:
