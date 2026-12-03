@@ -196,6 +196,20 @@ def render_static(c, out_path):
     return _save(checklist_slide(c, 0, 0, sum(map(ord, c["cover"])), standalone=True), out_path)
 
 
+def story_image(cover_path, out_path):
+    """1080x1920 Story card: the cover slide with a "new post" tag, so followers tap through."""
+    bg = Image.new("RGB", (1080, 1920), BG_TOP)
+    cover = Image.open(cover_path).convert("RGB").resize((960, 1200), Image.LANCZOS)
+    bg.paste(cover, (60, 380))
+    d = ImageDraw.Draw(bg)
+    pill(d, 540, 220, "NEW CAROUSEL ON OUR PAGE", font("Black", 44), ACCENT, INK, pad=(34, 18),
+         anchor_center=True)
+    f = font("SemiBold", 40)
+    d.text(((1080 - d.textlength(HANDLE, font=f)) / 2, 1660), HANDLE, font=f, fill=MUTED)
+    bg.save(out_path, "JPEG", quality=92)
+    return out_path
+
+
 def reel_script(c):
     """05 repurpose (c): 7-second reel = cover as hook + the best slide (slide 1), no outro."""
     s = c["slides"][0]
