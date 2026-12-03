@@ -49,16 +49,19 @@ Total spoken words across hook+beats: 30-40. Avoid topics used recently: {recent
 """
 
 
-def _claude(prompt):
+def _claude(prompt, system=None):
     key = os.environ.get("ANTHROPIC_API_KEY")
     if not key:
         return None
+    body = {"model": MODEL, "max_tokens": 1500,
+            "messages": [{"role": "user", "content": prompt}]}
+    if system:
+        body["system"] = system  # the role Claude plays (strategy 24)
     r = requests.post(
         "https://api.anthropic.com/v1/messages",
         headers={"x-api-key": key, "anthropic-version": "2023-06-01",
                  "content-type": "application/json"},
-        json={"model": MODEL, "max_tokens": 1500,
-              "messages": [{"role": "user", "content": prompt}]},
+        json=body,
         timeout=90,
     )
     r.raise_for_status()
@@ -82,7 +85,9 @@ def _review(data, topic):
     """Strategy 23: a second AI pass that critiques the draft like an editor sitting
     next to you, then fixes it. Only runs when a Claude key is set; never blocks."""
     try:
-        better = _claude(REVIEW_PROMPT.format(topic=topic, draft=json.dumps(data, indent=1)))
+        from . import roles
+        better = _claude(REVIEW_PROMPT.format(topic=topic, draft=json.dumps(data, indent=1)),
+                         system=roles.EDITOR)
         if better and better.get("hook") and better.get("beats"):
             return better
     except Exception as e:
@@ -97,7 +102,8 @@ def _today():
 def news_script(headlines):
     listing = "\n".join(
         f"- [{h['source']}] {h['title']} — {h['summary']}" for h in headlines[:30])
-    data = _claude(NEWS_PROMPT.replace("{items}", listing))
+    from . import roles
+    data = _claude(NEWS_PROMPT.replace("{items}", listing), system=roles.NEWS)
     if data is None:
         data = _template_news(headlines)
     stories = data["stories"][:3]
@@ -185,11 +191,12 @@ def pillar_script(pillar, recent=""):
     topic = pillar.split(" (")[0]
     data = None
     try:
-        from . import growth, outliers
+        from . import growth, outliers, roles
         data = _claude(PILLAR_PROMPT.format(pillar=pillar, recent=recent or "none",
                                             hook_types=growth.HOOK_TYPES + outliers.trending(topic),
                                             retention=growth.RETENTION_RULES +
-                                            (growth.MOTIVATION_FRAME if topic == "motivation" else "")))
+                                            (growth.MOTIVATION_FRAME if topic == "motivation" else "")),
+                       system=roles.WRITER)
         if data:
             data = _review(data, topic)
     except Exception as e:
