@@ -1,4 +1,7 @@
-"""23 Role prompts: give Claude a job title before it writes, then a second editor pass.
+"""24 Role prompts: give Claude a job title before it writes, then a second editor pass.
+
+Reels already get an editor pass in writer._review (strategy 23); this adds the
+retention-editor role to it, and gives carousels the same second pass.
 
 From saved posts by @iknowig ("Act as a scroll-stopping copywriter...", "Act as a
 retention editor who watches content with a stopwatch..."), @thebizmomari and
