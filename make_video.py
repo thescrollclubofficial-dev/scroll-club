@@ -90,6 +90,11 @@ def main():
     if args.post:
         from scroll_club import instagram
         instagram.post_reel(video, script["caption"])
+        if instagram.story_on():  # also share it to the Story (repo variable AUTO_STORY)
+            try:
+                instagram.post_story_video(video)
+            except Exception as e:  # never let the Story break the post
+                print(f"::warning::Story share failed: {e}")
 
     if args.youtube:
         from scroll_club import youtube
