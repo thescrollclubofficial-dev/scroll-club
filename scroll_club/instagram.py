@@ -36,32 +36,44 @@ def _check(r):
     return r.json()
 
 
-def post_reel(video_path, caption, share_to_feed=True):
-    uid, tok = _env()
-    API = _host(tok)
-    # 1) create an upload container
+def _prepare_reel(API, uid, tok, video_path, caption, share_to_feed):
+    """Steps 1-3: create the container, upload the video, wait until processed."""
     c = _check(requests.post(f"{API}/{VERSION}/{uid}/media", data={
         "media_type": "REELS", "upload_type": "resumable", "caption": caption,
         "share_to_feed": "true" if share_to_feed else "false", "access_token": tok}))
     cid = c["id"]
     upload_uri = c.get("uri") or f"https://rupload.facebook.com/ig-api-upload/{VERSION}/{cid}"
-    # 2) upload the video bytes
     size = os.path.getsize(video_path)
     with open(video_path, "rb") as fh:
         _check(requests.post(upload_uri, data=fh, headers={
             "Authorization": f"OAuth {tok}", "offset": "0", "file_size": str(size)}, timeout=600))
-    # 3) wait for Instagram to process it
     for _ in range(60):
         s = _check(requests.get(f"{API}/{VERSION}/{cid}",
                                 params={"fields": "status_code,status", "access_token": tok}))
         if s.get("status_code") == "FINISHED":
-            break
+            return cid
         if s.get("status_code") in ("ERROR", "EXPIRED"):
             raise RuntimeError(f"Instagram could not process the video: {s}")
         time.sleep(10)
-    else:
-        raise RuntimeError("Timed out waiting for Instagram to process the video")
-    # 4) publish
+    raise RuntimeError("Timed out waiting for Instagram to process the video")
+
+
+def post_reel(video_path, caption, share_to_feed=True, attempts=3):
+    uid, tok = _env()
+    API = _host(tok)
+    # Instagram sometimes fails an upload with "ProcessingFailedError" for no
+    # reason on our side. Nothing is public until step 4, so retrying the
+    # upload with a fresh container is safe and can't create a duplicate post.
+    for n in range(1, attempts + 1):
+        try:
+            cid = _prepare_reel(API, uid, tok, video_path, caption, share_to_feed)
+            break
+        except (RuntimeError, requests.RequestException) as e:
+            if n == attempts:
+                raise
+            print(f"[instagram] upload attempt {n} failed ({e}); retrying in 60s")
+            time.sleep(60)
+    # 4) publish (only once, so a retry never double-posts)
     p = _check(requests.post(f"{API}/{VERSION}/{uid}/media_publish",
                              data={"creation_id": cid, "access_token": tok}))
     print(f"[instagram] published media id {p['id']}")
