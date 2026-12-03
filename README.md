@@ -234,6 +234,16 @@ login) saved as `PIXABAY_API_KEY`.
 
 ---
 
+## Stories (every post is also shared to the Story)
+
+When the repo variable `AUTO_STORY` is `true`, every Reel that posts is also shared to our Story,
+and every carousel gets a Story card (the cover slide with "NEW CAROUSEL ON OUR PAGE").
+If a Story fails, the post itself still goes out (you'll see a yellow warning in the run).
+
+**Turn it off:** Settings → Secrets and variables → Actions → Variables → `AUTO_STORY` → set to `false`.
+
+---
+
 ## Depth / scale reels ("what if you dug straight down?")
 
 Some "surprising facts" days, the Reel is a scrolling scale with a big counter: digging to
