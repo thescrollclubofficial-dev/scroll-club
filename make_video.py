@@ -9,6 +9,7 @@ Examples:
   python make_video.py --pillar "aesthetic clips"  # calm stock-footage loop + quote
   python make_video.py --pillar depth       # "what if you dug straight down?" scale reel
   python make_video.py --pillar parable     # old story + life lesson over stock footage
+                                            # (also posted as an extra Reel after midday, 1 day in 4)
   python make_video.py --pillar sketch      # the pen draws today's visual metaphor (7.5 s)
 """
 import argparse
@@ -87,29 +88,51 @@ def main():
         script = writer.pillar_script(pillar)
 
     if "segments" in script:
-        stem = f"{dt.date.today().isoformat()}-{script.get('title', 'video')}"
-        video = render.render(script, os.path.join(OUT, stem + ".mp4"))
-        credits = []
-        if script.get("footage_credit"):
-            credits.append(script["footage_credit"])
-        if pillar != "news":  # strategy 26: "wait for it" clip first, its payoff at the end
-            from scroll_club import anticipation
-            hook = anticipation.apply(video)
-            if hook:
-                credits.append(f"Hook clip: {hook}")
-        if credits:  # credit the stock footage, just above the hashtags
-            head, _, tags = script["caption"].rpartition("\n\n")
-            script["caption"] = "\n\n".join([head, "\n".join(credits), tags]) if head else \
-                script["caption"] + "\n\n" + "\n".join(credits)
-        with open(os.path.join(OUT, stem + ".json"), "w") as f:
-            json.dump(script, f, indent=2)
-        with open(os.path.join(OUT, stem + "-caption.txt"), "w") as f:
-            f.write(script["caption"])
-        print("\nCAPTION:\n" + script["caption"])
+        video = render_script(script, pillar)
 
+    publish(video, script["caption"], pillar, args)
+
+    # Strategy 27: about 1 day in 4, a parable posts as an EXTRA Reel right after the
+    # midday Reel (it never replaces a slot). Only on normal slot runs, not --pillar/--script.
+    from scroll_club import story
+    if (args.slot == "midday" and not args.pillar and not args.script
+            and story.is_parable_day(dt.date.today().toordinal())):
+        try:
+            extra = story.parable_script()
+            print("\n[plan] extra Reel today: parable")
+            publish(render_script(extra, story.TOPIC), extra["caption"], story.TOPIC, args)
+        except Exception as e:  # never let the extra Reel break the main post
+            print(f"::warning::Extra parable Reel failed: {e}")
+
+
+def render_script(script, pillar):
+    """Render a segments script; adds footage credits + the hook clip. Returns the video path."""
+    stem = f"{dt.date.today().isoformat()}-{script.get('title', 'video')}"
+    video = render.render(script, os.path.join(OUT, stem + ".mp4"))
+    credits = []
+    if script.get("footage_credit"):
+        credits.append(script["footage_credit"])
+    if pillar != "news":  # strategy 26: "wait for it" clip first, its payoff at the end
+        from scroll_club import anticipation
+        hook = anticipation.apply(video)
+        if hook:
+            credits.append(f"Hook clip: {hook}")
+    if credits:  # credit the stock footage, just above the hashtags
+        head, _, tags = script["caption"].rpartition("\n\n")
+        script["caption"] = "\n\n".join([head, "\n".join(credits), tags]) if head else \
+            script["caption"] + "\n\n" + "\n".join(credits)
+    with open(os.path.join(OUT, stem + ".json"), "w") as f:
+        json.dump(script, f, indent=2)
+    with open(os.path.join(OUT, stem + "-caption.txt"), "w") as f:
+        f.write(script["caption"])
+    print("\nCAPTION:\n" + script["caption"])
+    return video
+
+
+def publish(video, caption, pillar, args):
     if args.post:
         from scroll_club import instagram
-        instagram.post_reel(video, script["caption"])
+        instagram.post_reel(video, caption)
         if instagram.story_on():  # also share it to the Story (repo variable AUTO_STORY)
             try:
                 instagram.post_story_video(video)
@@ -119,7 +142,7 @@ def main():
     if args.youtube:
         from scroll_club import youtube
         try:
-            youtube.upload_short(video, script["caption"], topic=pillar)
+            youtube.upload_short(video, caption, topic=pillar)
         except Exception as e:  # never let YouTube break the Instagram post
             print(f"[youtube] upload failed: {e}")
             if not args.post:
