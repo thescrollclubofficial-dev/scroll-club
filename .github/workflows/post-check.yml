@@ -1,0 +1,40 @@
+name: Daily post check
+
+# Every evening, after the 7 PM Reel: did every post go out, on time, with its
+# Story and YouTube Short? Read-only. The report goes on the issue "Daily post
+# check" (GitHub emails you) and the run turns red if something is missing.
+on:
+  schedule:
+    - cron: "37 3 * * *"   # 9:37 PM Central (UTC-6)
+    - cron: "12 5 * * *"   # 11:12 PM Central, backup in case GitHub skips the first
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Day to check, YYYY-MM-DD (blank = today)"
+        required: false
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Check today's posts
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          AUTO_STORY: ${{ vars.AUTO_STORY }}
+          YT_POST: ${{ vars.YT_POST }}
+          DAY: ${{ inputs.date }}
+        run: |
+          if [ -n "$DAY" ]; then python check_posts.py --date "$DAY"; else python check_posts.py; fi
