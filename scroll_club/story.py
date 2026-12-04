@@ -103,7 +103,9 @@ def script(day_ordinal=None):
 def true_story(day_ordinal=None):
     from . import growth
     day = day_ordinal or dt.date.today().toordinal()
-    bucket, hook, beats, (pay_h, pay_v), detail = STORIES[(day // 4) % len(STORIES)]
+    # true stories post Tuesdays and Sundays: a new one each time (ordinal % 7 == 0 is a Sunday)
+    idx = 2 * (day // 7) + (1 if day % 7 == 0 else 0)
+    bucket, hook, beats, (pay_h, pay_v), detail = STORIES[idx % len(STORIES)]
     label = "TRUE STORY"
     segs = [{"kind": "hook", "voice": hook, "headline": hook.upper(),
              "sub": f"TRUE STORY #{episode(dt.date.fromordinal(day))}", "label": label}]
