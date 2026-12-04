@@ -8,6 +8,7 @@ Examples:
   python make_carousel.py --post-static         # also publish the checklist image
   python make_carousel.py --file my.json        # render a hand-written carousel
   python make_carousel.py --style tweet         # white "tweet screenshot" slides
+  python make_carousel.py --style sketch        # a visual-metaphor drawing (Tue/Fri on auto)
 """
 import argparse
 import datetime as dt
@@ -34,8 +35,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--topic", help="e.g. 'surprising facts' (default: today's rotation)")
     ap.add_argument("--file", help="render a ready-made carousel JSON instead")
-    ap.add_argument("--style", choices=["auto", "classic", "tweet"], default="auto",
-                    help="slide design: dark 'classic' or white 'tweet' look (auto alternates daily)")
+    ap.add_argument("--style", choices=["auto", "classic", "tweet", "sketch"], default="auto",
+                    help="slide design: dark 'classic' or white 'tweet' look (auto alternates daily), "
+                         "or 'sketch': one pen drawing instead of a carousel (auto: Tue + Fri)")
     ap.add_argument("--reel", action="store_true", help="also render the 7-second reel")
     ap.add_argument("--post", action="store_true", help="publish the carousel to Instagram")
     ap.add_argument("--post-static", action="store_true", help="publish the checklist image")
@@ -43,6 +45,10 @@ def main():
     args = ap.parse_args()
 
     day = dt.date.today()
+    from scroll_club import sketch
+    if args.style == "sketch" or (args.style == "auto" and not args.file and not args.topic
+                                  and sketch.is_sketch_day(day)):
+        return sketch_day(args, day)
     if args.file:
         c = json.load(open(args.file))
         c.setdefault("topic", args.topic or topic_for(day))
@@ -84,6 +90,31 @@ def main():
                     print(f"::warning::Story share failed: {e}")
         if args.post_static:
             instagram.post_image(urls[-1], cap)
+    if args.post_reel and reel:
+        from scroll_club import instagram
+        instagram.post_reel(reel, cap)
+
+
+def sketch_day(args, day):
+    """Strategy 25: the 4 PM post is one visual-metaphor drawing (+ a 7.5 s pen-drawing reel)."""
+    from scroll_club import sketch
+    stem = f"{day.isoformat()}-sketch"
+    image, cap = sketch.make_image(os.path.join(OUT, stem + ".jpg"), day)
+    open(os.path.join(OUT, stem + "-caption.txt"), "w").write(cap)
+    print(f"[sketch] image {image}\n\nCAPTION:\n{cap}")
+    reel = None
+    if args.reel or args.post_reel:
+        reel, _ = sketch.make_reel(os.path.join(OUT, stem + "-reel.mp4"), day)
+    if args.post or args.post_static:
+        from scroll_club import instagram, media_host
+        story = instagram.story_on()
+        url = media_host.upload([image], day.isoformat())[0]
+        instagram.post_image(url, cap)
+        if story:
+            try:
+                instagram.post_story_image(url)
+            except Exception as e:  # never let the Story break the post
+                print(f"::warning::Story share failed: {e}")
     if args.post_reel and reel:
         from scroll_club import instagram
         instagram.post_reel(reel, cap)
