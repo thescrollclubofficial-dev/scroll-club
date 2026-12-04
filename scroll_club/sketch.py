@@ -4,7 +4,7 @@ One simple pen drawing that turns an idea into an object, a line of text on top,
 a line underneath. People save and share them because they "get it" in one look.
 
 What this makes, from the same drawing:
-  - a 1080x1350 image post (the 4 PM slot on sketch days, see make_carousel.py)
+  - a 1080x1350 image post (an extra post right after the 4 PM carousel on sketch days)
   - a 7.5-second Reel where the pen draws it live and the bottom line appears last,
     with a quiet pencil-scratch sound made in code (no music rights needed)
 
@@ -37,7 +37,7 @@ MARKER = "#visualthinking"         # lets the weekly report find these posts
 
 
 def is_sketch_day(day):
-    """Tuesdays and Fridays the 4 PM slot posts a sketch instead of a carousel."""
+    """Tuesdays and Fridays a sketch is posted as well as the 4 PM carousel."""
     return day >= LAUNCH and day.weekday() in (1, 4)
 
 
