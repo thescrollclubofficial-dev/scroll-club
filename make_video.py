@@ -9,7 +9,7 @@ Examples:
   python make_video.py --pillar "aesthetic clips"  # calm stock-footage loop + quote
   python make_video.py --pillar depth       # "what if you dug straight down?" scale reel
   python make_video.py --pillar parable     # old story + life lesson over stock footage
-                                            # (posted every Friday, see WEEK)
+                                            # (also posted as an extra Reel after midday, 1 day in 4)
   python make_video.py --pillar sketch      # the pen draws today's visual metaphor (7.5 s)
 """
 import argparse
@@ -37,7 +37,7 @@ WEEK = {
     1: ("aesthetic clips", "true story"),
     2: ("plain", "paid vs free"),
     3: ("fake fact", "aesthetic clips"),
-    4: ("parable", "plain"),
+    4: ("paid vs free", "plain"),
     5: ("aesthetic clips", "plain"),
     6: ("true story", "plain"),
 }
@@ -128,7 +128,17 @@ def main():
 
     publish(video, script["caption"], topic_of(pillar), args)
 
-    # Parables (strategy 27) now have their own Friday slot in WEEK instead of an extra 4th Reel.
+    # Strategy 27: about 1 day in 4, a parable posts as an EXTRA Reel right after the
+    # midday Reel (it never replaces a slot). Only on normal slot runs, not --pillar/--script.
+    from scroll_club import story
+    if (args.slot == "midday" and not args.pillar and not args.script
+            and story.is_parable_day(dt.date.today().toordinal())):
+        try:
+            extra = story.parable_script()
+            print("\n[plan] extra Reel today: parable")
+            publish(render_script(extra, story.TOPIC), extra["caption"], story.TOPIC, args)
+        except Exception as e:  # never let the extra Reel break the main post
+            print(f"::warning::Extra parable Reel failed: {e}")
 
 
 def render_script(script, pillar):
