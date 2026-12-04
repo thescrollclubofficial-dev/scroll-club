@@ -263,6 +263,43 @@ def draw_segment(base, seg, t, dur, words, progress, t_total=0.0, total=0.0):
     return Image.alpha_composite(base, img)
 
 
+class Footage:
+    """Stock clip as the moving background (darkened so the text stays readable).
+    Used by the parable reels (story.py): script["footage"] = search words."""
+
+    def __init__(self, clip):
+        vf = (f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={FPS},"
+              f"eq=saturation=0.8,colorlevels=romax=0.5:gomax=0.5:bomax=0.5,boxblur=2:1")
+        self.p = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-stream_loop", "-1", "-i", clip,
+                                   "-vf", vf, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                                  stdout=subprocess.PIPE)
+        self.n = W * H * 3
+
+    def frame(self):
+        buf = self.p.stdout.read(self.n)
+        if len(buf) < self.n:
+            raise RuntimeError("footage ended")
+        return Image.frombuffer("RGB", (W, H), buf).convert("RGBA")
+
+    def close(self):
+        self.p.kill()
+
+
+def footage_for(script):
+    """(Footage or None, credit). Never raises: no key or no clip = normal background."""
+    q = script.get("footage")
+    if not q:
+        return None, ""
+    try:
+        from .ambient import find_footage
+        clip, credit = find_footage(q, random.Random(q))
+        if clip:
+            return Footage(clip), credit
+    except Exception as e:
+        print(f"[render] footage skipped: {e}")
+    return None, ""
+
+
 def _write_wav(path, audio):
     pcm = (np.clip(audio, -1, 1) * 32767).astype(np.int16)
     with wave.open(path, "wb") as w:
@@ -287,6 +324,9 @@ def render(script, out_path):
     _write_wav(wav, np.concatenate(audios))
 
     bg = make_background()
+    clip, credit = footage_for(script)
+    if credit:
+        script["footage_credit"] = credit
     n_frames = int(total * FPS) + 1
     cmd = ["ffmpeg", "-y", "-loglevel", "error",
            "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
@@ -309,10 +349,21 @@ def render(script, out_path):
         i = min(int(np.searchsorted(seg_starts, t, side="right") - 1), len(segs) - 1)
         lt = t - seg_starts[i]
         pan = int(300 + 280 * np.sin(t / total * np.pi * 1.5))
-        base = Image.fromarray(bg[pan:pan + H]).convert("RGBA")
+        base = None
+        if clip:
+            try:
+                base = clip.frame()
+            except Exception as e:
+                print(f"[render] footage stopped, using the plain background: {e}")
+                clip.close()
+                clip = None
+        if base is None:
+            base = Image.fromarray(bg[pan:pan + H]).convert("RGBA")
         frame = draw_segment(base, segs[i], lt, durs[i], timings[i], t / total, t, total)
         ff.stdin.write(frame.convert("RGB").tobytes())
     ff.stdin.close()
+    if clip:
+        clip.close()
     if ff.wait() != 0:
         raise RuntimeError("ffmpeg failed")
     print(f"[render] saved {out_path}")
