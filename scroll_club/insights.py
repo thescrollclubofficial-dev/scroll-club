@@ -85,15 +85,21 @@ def format_of(m):
         except (KeyError, ValueError, ImportError):
             return "carousel"
     if m.get("media_type") == "IMAGE":
-        return "image"
+        return "image: sketch" if "#visualthinking" in cap else "image"
+    if "#visualthinking" in cap:  # scroll_club/sketch.py
+        return "reel: sketch"
+    # "+ hook clip" = the reel opened with a "wait for it" clip (scroll_club/anticipation.py)
+    hook = " + hook clip" if "hook clip:" in cap else ""
+    if "#lifelessons" in cap:  # scroll_club/story.py parables
+        return "reel: parable" + hook
     if "#truestory" in cap:  # scroll_club/story.py
-        return "reel: true story"
+        return "reel: true story" + hook
     if topic_of(cap) == "aesthetic clips":
         return "reel: aesthetic"
     for name, starts in STYLES:
         if cap.startswith(starts):
-            return f"reel: {name}"
-    return "reel"
+            return f"reel: {name}" + hook
+    return "reel" + hook
 
 
 class Api:
