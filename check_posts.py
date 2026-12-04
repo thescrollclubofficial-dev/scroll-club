@@ -1,0 +1,350 @@
+"""The Scroll Club daily post check (runs every evening in GitHub's cloud).
+
+Looks at what actually went out today (Central time) and compares it with the
+schedule:
+  8 AM   news Reel            (+ Story + YouTube Short)
+  12 PM  topic Reel           (+ Story + YouTube Short)
+         parable Reel, 1 day in 4 from 6 Dec (+ Story + YouTube Short)
+  4 PM   carousel             (+ Story)
+         sketch image, Tue + Fri from 8 Dec (+ Story)
+  7 PM   topic Reel           (+ Story + YouTube Short)
+
+Sources: Instagram API (posts + live Stories), the YouTube channel's public
+feed, and today's GitHub Actions runs (errors and warnings in their logs).
+It only reads: it never re-posts anything.
+
+Writes the report to the job summary and as a comment on the issue
+"Daily post check" (GitHub emails you about it), and exits with an error when
+something is missing, so the run shows red and GitHub sends a failure email.
+
+  python check_posts.py                   # today (before 6 AM: yesterday)
+  python check_posts.py --date 2026-12-03 # another day (Stories only exist for 24 h)
+  python check_posts.py --no-issue        # print only
+"""
+import argparse
+import datetime as dt
+import os
+import re
+import sys
+from zoneinfo import ZoneInfo
+
+import requests
+
+CT = ZoneInfo("America/Chicago")
+UTC = dt.timezone.utc
+YT_CHANNEL = os.environ.get("YT_CHANNEL_ID", "UCdX88FwrgeknheqbkNdwPlw")
+REPO = os.environ.get("GITHUB_REPOSITORY", "thescrollclubofficial-dev/scroll-club")
+ISSUE_TITLE = "Daily post check"
+OWNER = REPO.split("/")[0]
+ON_TIME_MIN = 60          # later than this after the slot's time counts as late
+PARABLE_START = dt.date(2026, 12, 6)   # scroll_club/story.py
+SKETCH_START = dt.date(2026, 12, 8)    # scroll_club/sketch.py
+
+
+# ------------------------------------------------------------------ the plan
+def expected(day):
+    """Slots for one day: (label, hour, kind, how many, story?, youtube?)."""
+    parable = day >= PARABLE_START and day.toordinal() % 4 == 2
+    sketch = day >= SKETCH_START and day.weekday() in (1, 4)
+    slots = [("8 AM news Reel", 8, "REEL", 1, True, True),
+             ("12 PM Reel" + (" + parable Reel" if parable else ""), 12, "REEL", 2 if parable else 1, True, True),
+             ("4 PM carousel", 16, "CAROUSEL_ALBUM", 1, True, False)]
+    if sketch:
+        slots.append(("4 PM sketch image", 16, "IMAGE", 1, True, False))
+    slots.append(("7 PM Reel", 19, "REEL", 1, True, True))
+    return slots
+
+
+def kind_of(m):
+    if m.get("media_product_type") == "REELS" or m.get("media_type") == "VIDEO":
+        return "REEL"
+    return m.get("media_type")  # CAROUSEL_ALBUM / IMAGE
+
+
+def to_ct(ts):
+    ts = ts.replace("Z", "+00:00")
+    if re.search(r"[+-]\d{4}$", ts):
+        ts = ts[:-2] + ":" + ts[-2:]
+    return dt.datetime.fromisoformat(ts).astimezone(CT)
+
+
+def hm(t):
+    return t.strftime("%-I:%M %p")
+
+
+# ------------------------------------------------------------------ sources
+def ig_get(path, **params):
+    tok = os.environ["IG_ACCESS_TOKEN"].strip()
+    host = os.environ.get("IG_GRAPH_HOST") or (
+        "https://graph.instagram.com" if tok.startswith("IG") else "https://graph.facebook.com")
+    params["access_token"] = tok
+    r = requests.get(f"{host}/v23.0/{path}", params=params, timeout=60)
+    if r.status_code >= 400:
+        raise RuntimeError(f"Instagram API {r.status_code}: {r.text[:300]}")
+    return r.json()
+
+
+def ig_posts(day):
+    uid = os.environ["IG_USER_ID"].strip()
+    data = ig_get(f"{uid}/media", fields="id,timestamp,media_type,media_product_type,permalink,caption",
+                  limit=30).get("data", [])
+    return [m for m in data if to_ct(m["timestamp"]).date() == day]
+
+
+def ig_stories():
+    uid = os.environ["IG_USER_ID"].strip()
+    return ig_get(f"{uid}/stories", fields="id,timestamp,media_type", limit=50).get("data", [])
+
+
+def yt_videos(day):
+    r = requests.get("https://www.youtube.com/feeds/videos.xml",
+                     params={"channel_id": YT_CHANNEL}, timeout=30)
+    r.raise_for_status()
+    out = []
+    for vid, title, pub in re.findall(
+            r"<yt:videoId>([^<]+)</yt:videoId>.*?<title>([^<]*)</title>.*?<published>([^<]+)</published>",
+            r.text, re.S):
+        t = to_ct(pub)
+        if t.date() == day:
+            out.append({"id": vid, "title": title, "time": t})
+    return out
+
+
+def gh(path, **params):
+    tok = os.environ.get("GITHUB_TOKEN")
+    if not tok:
+        return None
+    r = requests.get(f"https://api.github.com/repos/{REPO}/{path}", params=params, timeout=60,
+                     headers={"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json"})
+    r.raise_for_status()
+    return r
+
+
+LOG_PATTERNS = [
+    (r"Skipping: GitHub started this run too long after", "GitHub started a run too late, so it skipped"),
+    (r"::warning::(.*)", None),
+    (r"\[youtube\] upload failed: (.*)", "YouTube upload failed: {}"),
+    (r"Instagram API error (\d+)", "Instagram API error {}"),
+    (r"Could not process the (.*)", "Instagram could not process the {}"),
+]
+
+
+def gh_runs(day):
+    """Today's video/carousel runs, with any problems found in their logs."""
+    start = dt.datetime.combine(day, dt.time(0), CT).astimezone(UTC)
+    end = start + dt.timedelta(days=1, hours=6)
+    runs = []
+    for wf in ("daily.yml", "carousel.yml"):
+        r = gh(f"actions/workflows/{wf}/runs", per_page=50,
+               created=f"{start:%Y-%m-%dT%H:%M:%SZ}..{end:%Y-%m-%dT%H:%M:%SZ}")
+        if r is None:
+            return None
+        for run in r.json().get("workflow_runs", []):
+            item = {"name": run["name"], "n": run["run_number"], "event": run["event"],
+                    "status": run["status"], "conclusion": run["conclusion"], "url": run["html_url"],
+                    "time": to_ct(run["created_at"]), "notes": []}
+            try:
+                for job in gh(f"actions/runs/{run['id']}/jobs").json().get("jobs", []):
+                    log = gh(f"actions/jobs/{job['id']}/logs").text
+                    for pat, msg in LOG_PATTERNS:
+                        for m in re.finditer(pat, log):
+                            g = m.group(1) if m.groups() else ""
+                            if "::warning::" in pat and "Node.js" in g:
+                                continue
+                            note = (msg.format(g) if msg else g).strip()[:200]
+                            if note and note not in item["notes"]:
+                                item["notes"].append(note)
+            except requests.RequestException:
+                pass
+            runs.append(item)
+    return sorted(runs, key=lambda x: x["time"])
+
+
+# ------------------------------------------------------------------ compare
+def assign(items, slots, kind):
+    """Give each post (sorted by time) to the latest slot that had started and still needs one."""
+    need = {i: s[3] for i, s in enumerate(slots) if s[2] == kind}
+    got = {i: [] for i in need}
+    extra = []
+    for it in sorted(items, key=lambda x: x["time"]):
+        open_ = [i for i in need if len(got[i]) < need[i]]
+        started = [i for i in open_ if slots[i][1] <= it["time"].hour] or open_[:1]
+        if started:
+            got[started[-1]].append(it)
+        else:
+            extra.append(it)
+    return got, extra
+
+
+def check(day, now):
+    slots = expected(day)
+    lines, problems, late_list = [], [], []
+    is_today = day == now.date()
+
+    posts = [{"time": to_ct(m["timestamp"]), "kind": kind_of(m), "link": m.get("permalink", ""),
+              "caption": (m.get("caption") or "").strip().splitlines()[0][:70] if m.get("caption") else ""}
+             for m in ig_posts(day)]
+    by_kind = {}
+    for p in posts:
+        by_kind.setdefault(p["kind"], []).append(p)
+    got = {}
+    extras = []
+    for kind in {s[2] for s in slots} | set(by_kind):
+        g, e = assign(by_kind.get(kind, []), slots, kind)
+        got.update(g)
+        extras += e
+
+    stories = []
+    story_err = None
+    if is_today or (now - dt.datetime.combine(day, dt.time(23, 59), CT)) < dt.timedelta(hours=8):
+        try:
+            stories = [to_ct(s["timestamp"]) for s in ig_stories()]
+            stories = [t for t in stories if t.date() == day]
+        except Exception as e:
+            story_err = str(e)[:150]
+    else:
+        story_err = "Stories vanish after 24 hours, so they can't be checked for this day"
+    story_on = os.environ.get("AUTO_STORY", "").strip().lower() == "true"
+
+    try:
+        yts = yt_videos(day)
+        yt_err = None
+    except Exception as e:
+        yts, yt_err = [], str(e)[:150]
+    yt_on = os.environ.get("YT_POST", "").strip().lower() == "true"
+    yt_got, _ = assign(yts, slots, "REEL")
+
+    for i, (label, hour, kind, n, st, yt) in enumerate(slots):
+        due = dt.datetime.combine(day, dt.time(hour), CT)
+        have = got.get(i, [])
+        if now < due + dt.timedelta(minutes=ON_TIME_MIN) and len(have) < n:
+            lines.append(f"- ⏳ **{label}** not due yet")
+            continue
+        if len(have) < n:
+            msg = f"{label}: MISSING" + (f" ({len(have)} of {n} posted)" if have else "")
+            lines.append(f"- ❌ **{label}**: MISSING" + msg[len(label) + 9:])
+            problems.append(msg)
+        for p in have:
+            late = (p["time"] - due).total_seconds() / 60
+            if late > ON_TIME_MIN:
+                h, m = divmod(int(late), 60)
+                mark = f"⚠️ late by {h}h {m}m" if h else f"⚠️ late by {m}m"
+                late_list.append(f"{label} went out late ({hm(p['time'])})")
+            else:
+                mark = "✅"
+            lines.append(f"- {mark} **{label}** posted {hm(p['time'])}: [{p['caption'] or 'post'}]({p['link']})")
+        if yt and yt_on and len(have):
+            ys = yt_got.get(i, [])
+            if yt_err:
+                pass
+            elif len(ys) < len(have):
+                problems.append(f"{label}: YouTube Short missing")
+                lines.append(f"  - ❌ YouTube Short missing")
+            else:
+                lines.append("  - ✅ YouTube " + ", ".join(
+                    f"[{hm(v['time'])}](https://youtube.com/shorts/{v['id']})" for v in ys))
+
+    if extras:
+        lines.append("- ➕ Extra posts: " + ", ".join(f"[{hm(p['time'])} {p['kind'].lower()}]({p['link']})"
+                                                      for p in extras))
+
+    # Stories: one per post (each post is also shared to the Story)
+    lines.append("")
+    if not story_on:
+        lines.append("Stories: sharing is off (repo variable AUTO_STORY is not true).")
+    elif story_err:
+        lines.append(f"Stories: couldn't check ({story_err}).")
+    else:
+        want = len(posts)
+        mark = "✅" if len(stories) >= want else "❌"
+        lines.append(f"{mark} Stories: {len(stories)} live for {want} post(s) today" +
+                     (": " + ", ".join(hm(t) for t in sorted(stories)) if stories else ""))
+        if len(stories) < want:
+            problems.append(f"Stories: only {len(stories)} of {want} shared")
+    if yt_err:
+        lines.append(f"YouTube: couldn't check ({yt_err}).")
+    elif not yt_on:
+        lines.append("YouTube: uploads are off (repo variable YT_POST is not true).")
+
+    try:
+        runs = gh_runs(day)
+    except Exception as e:
+        runs, lines = None, lines + [f"GitHub runs: couldn't read ({str(e)[:120]})."]
+    if runs is not None:
+        bad = [r for r in runs if r["conclusion"] == "failure" or r["notes"]]
+        sched = [r for r in runs if r["event"] == "schedule"]
+        lines.append(f"\nGitHub runs today: {len(runs)} ({len(sched)} started by GitHub's timer, "
+                     f"{len(runs) - len(sched)} by hand or the outside timer).")
+        for r in bad:
+            head = "failed" if r["conclusion"] == "failure" else "warnings"
+            lines.append(f"- [{r['name']} #{r['n']}]({r['url']}) {hm(r['time'])}, {head}: "
+                         + ("; ".join(r["notes"]) or "see log"))
+            if r["conclusion"] == "failure":
+                problems.append(f"{r['name']} #{r['n']} failed")
+
+    status = "✅ All posted" if not problems else f"❌ {len(problems)} problem(s)"
+    if late_list:
+        status += f", ⚠️ {len(late_list)} late"
+    head = f"## {day:%a %d %b %Y}: {status}\n_Checked {hm(now)} Central._\n"
+    if problems:
+        head += "\n**Needs a look:** " + "; ".join(problems) + "\n"
+    if late_list:
+        head += "\n**Late:** " + "; ".join(late_list) + "\n"
+    return head + "\n" + "\n".join(lines) + "\n", problems
+
+
+# ------------------------------------------------------------------ deliver
+def post_issue(day, body, event):
+    tok = os.environ.get("GITHUB_TOKEN")
+    if not tok:
+        return
+    H = {"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json"}
+    api = f"https://api.github.com/repos/{REPO}"
+    found = requests.get(f"{api}/issues", headers=H, timeout=60,
+                         params={"state": "open", "per_page": 100}).json()
+    issue = next((i for i in found if i.get("title") == ISSUE_TITLE), None)
+    if issue is None:
+        issue = requests.post(f"{api}/issues", headers=H, timeout=60, json={
+            "title": ISSUE_TITLE,
+            "body": "Every evening the post check adds a comment here: what went out, what's late "
+                    "or missing. Keep this issue open."}).json()
+    num = issue["number"]
+    stamp = f"<!-- post-check {day.isoformat()} -->"
+    if event == "schedule":  # the backup timer doesn't repeat a day already reported
+        comments = requests.get(f"{api}/issues/{num}/comments", headers=H, timeout=60,
+                                params={"per_page": 100, "since": (dt.datetime.now(UTC) - dt.timedelta(days=2)).isoformat()}).json()
+        if any(stamp in (c.get("body") or "") for c in comments):
+            print(f"[issue] {day} already reported on #{num}")
+            return
+    r = requests.post(f"{api}/issues/{num}/comments", headers=H, timeout=60,
+                      json={"body": f"{stamp}\n@{OWNER} {body}"})
+    r.raise_for_status()
+    print(f"[issue] report added: {r.json()['html_url']}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--date", help="YYYY-MM-DD (Central). Default: today, or yesterday before 6 AM")
+    ap.add_argument("--no-issue", action="store_true")
+    args = ap.parse_args()
+    now = dt.datetime.now(CT)
+    day = dt.date.fromisoformat(args.date) if args.date else (
+        now.date() - dt.timedelta(days=1) if now.hour < 6 else now.date())
+
+    try:
+        body, problems = check(day, now)
+    except Exception as e:
+        body = f"## {day:%a %d %b %Y}: ❌ check couldn't run\n\n{e}\n"
+        problems = ["check failed"]
+    print(body)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+            f.write(body)
+    if not args.no_issue:
+        post_issue(day, body, os.environ.get("GITHUB_EVENT_NAME", ""))
+    if problems:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
