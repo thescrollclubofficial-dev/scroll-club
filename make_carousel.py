@@ -8,7 +8,7 @@ Examples:
   python make_carousel.py --post-static         # also publish the checklist image
   python make_carousel.py --file my.json        # render a hand-written carousel
   python make_carousel.py --style tweet         # white "tweet screenshot" slides
-  python make_carousel.py --style sketch        # a visual-metaphor drawing (Tue/Fri on auto)
+  python make_carousel.py --style sketch        # only the visual-metaphor drawing (auto adds it Tue/Fri)
 """
 import argparse
 import datetime as dt
@@ -37,7 +37,7 @@ def main():
     ap.add_argument("--file", help="render a ready-made carousel JSON instead")
     ap.add_argument("--style", choices=["auto", "classic", "tweet", "sketch"], default="auto",
                     help="slide design: dark 'classic' or white 'tweet' look (auto alternates daily), "
-                         "or 'sketch': one pen drawing instead of a carousel (auto: Tue + Fri)")
+                         "or 'sketch': only the pen drawing (auto also posts one after the carousel Tue + Fri)")
     ap.add_argument("--reel", action="store_true", help="also render the 7-second reel")
     ap.add_argument("--post", action="store_true", help="publish the carousel to Instagram")
     ap.add_argument("--post-static", action="store_true", help="publish the checklist image")
@@ -46,9 +46,9 @@ def main():
 
     day = dt.date.today()
     from scroll_club import sketch
-    if args.style == "sketch" or (args.style == "auto" and not args.file and not args.topic
-                                  and sketch.is_sketch_day(day)):
+    if args.style == "sketch":  # asked for by hand: only the sketch
         return sketch_day(args, day)
+    extra_sketch = args.style == "auto" and not args.file and not args.topic and sketch.is_sketch_day(day)
     if args.file:
         c = json.load(open(args.file))
         c.setdefault("topic", args.topic or topic_for(day))
@@ -94,9 +94,15 @@ def main():
         from scroll_club import instagram
         instagram.post_reel(reel, cap)
 
+    if extra_sketch:  # Tue + Fri: the sketch is an EXTRA post, the carousel still goes out
+        try:
+            sketch_day(argparse.Namespace(reel=True, post=args.post, post_static=False, post_reel=False), day)
+        except Exception as e:  # never let the extra post break the carousel run
+            print(f"::warning::Sketch post failed: {e}")
+
 
 def sketch_day(args, day):
-    """Strategy 25: the 4 PM post is one visual-metaphor drawing (+ a 7.5 s pen-drawing reel)."""
+    """Strategy 25: one visual-metaphor drawing as an image post (+ a 7.5 s pen-drawing reel)."""
     from scroll_club import sketch
     os.makedirs(OUT, exist_ok=True)
     stem = f"{day.isoformat()}-sketch"
