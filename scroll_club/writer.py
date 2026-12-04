@@ -53,7 +53,10 @@ def _claude(prompt, system=None):
     key = os.environ.get("ANTHROPIC_API_KEY")
     if not key:
         return None
-    body = {"model": MODEL, "max_tokens": 1500,
+    # Haiku 5.5 thinks by default and that thinking counts toward max_tokens, so leave
+    # plenty of room; low effort is enough for a 40-word script and keeps it cheap.
+    body = {"model": MODEL, "max_tokens": 16000,
+            "output_config": {"effort": "low"},
             "messages": [{"role": "user", "content": prompt}]}
     if system:
         body["system"] = system  # the role Claude plays (strategy 24)
@@ -65,8 +68,11 @@ def _claude(prompt, system=None):
         timeout=90,
     )
     r.raise_for_status()
-    text = "".join(b.get("text", "") for b in r.json()["content"])
+    data = r.json()
+    text = "".join(b.get("text", "") for b in data["content"] if b.get("type") == "text")
     m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        raise ValueError(f"no JSON in reply (stop_reason={data.get('stop_reason')})")
     return json.loads(m.group(0))
 
 
