@@ -31,6 +31,15 @@ on:
         description: "Upload to YouTube Shorts?"
         type: boolean
         default: false
+      timer:
+        description: "Leave unticked. The outside timer (cron-job.org) ticks it: the run then acts like a scheduled one."
+        type: boolean
+        default: false
+
+# One video run at a time, so a timer run and a GitHub backup run can't both post the same slot.
+concurrency:
+  group: daily-video
+  cancel-in-progress: false
 
 jobs:
   make:
@@ -43,6 +52,7 @@ jobs:
           CRON: ${{ github.event.schedule }}
           SLOT_INPUT: ${{ inputs.slot }}
           EVENT: ${{ github.event_name }}
+          TIMER: ${{ inputs.timer }}
         run: |
           case "$CRON" in
             "7 14 * * *"|"52 14 * * *") SLOT=morning ;;
@@ -53,7 +63,9 @@ jobs:
           DAY=$(TZ=America/Chicago date +%F)
           HOUR=$(TZ=America/Chicago date +%-H)
           LATE=false
-          if [ "$EVENT" = "schedule" ]; then
+          AUTO=false   # true for GitHub's schedule and for the outside timer
+          if [ "$EVENT" = "schedule" ] || [ "$TIMER" = "true" ]; then AUTO=true; fi
+          if [ "$AUTO" = "true" ]; then
             case "$SLOT" in
               morning) [ "$HOUR" -ge 8 ]  && [ "$HOUR" -le 10 ] || LATE=true ;;
               midday)  [ "$HOUR" -ge 12 ] && [ "$HOUR" -le 14 ] || LATE=true ;;
@@ -63,10 +75,11 @@ jobs:
           echo "slot=$SLOT" >> "$GITHUB_OUTPUT"
           echo "key=posted-$DAY-$SLOT" >> "$GITHUB_OUTPUT"
           echo "late=$LATE" >> "$GITHUB_OUTPUT"
+          echo "auto=$AUTO" >> "$GITHUB_OUTPUT"
           echo "[slot] $SLOT for $DAY, Central hour $HOUR, too late: $LATE"
       - name: Was this slot already posted today?
         id: done
-        if: github.event_name == 'schedule'
+        if: steps.slot.outputs.auto == 'true'
         uses: actions/cache/restore@v4
         with:
           path: .posted
@@ -108,7 +121,7 @@ jobs:
           PILLAR: ${{ inputs.pillar }}
           SLOT: ${{ steps.slot.outputs.slot }}
           MANUAL_POST: ${{ inputs.post }}
-          EVENT: ${{ github.event_name }}
+          AUTO_RUN: ${{ steps.slot.outputs.auto }}
           AUTO_POST: ${{ vars.AUTO_POST }}
           AUTO_STORY: ${{ vars.AUTO_STORY }}  # also share each post to the Story
           KEYWORD_CTA: ${{ vars.AUTO_DM }}  # videos promise a DM only when the DM bot is on
@@ -124,18 +137,18 @@ jobs:
           ARGS=()
           ARGS+=(--slot "$SLOT")
           if [ -n "$PILLAR" ]; then ARGS+=(--pillar "$PILLAR"); fi
-          if [ "$MANUAL_POST" = "true" ] || { [ "$EVENT" = "schedule" ] && [ "$AUTO_POST" = "true" ]; }; then
+          if [ "$MANUAL_POST" = "true" ] || { [ "$AUTO_RUN" = "true" ] && [ "$AUTO_POST" = "true" ]; }; then
             ARGS+=(--post)
           fi
-          if [ "$MANUAL_YT" = "true" ] || { [ "$EVENT" = "schedule" ] && [ "$YT_POST" = "true" ]; }; then
+          if [ "$MANUAL_YT" = "true" ] || { [ "$AUTO_RUN" = "true" ] && [ "$YT_POST" = "true" ]; }; then
             ARGS+=(--youtube)
           fi
           python make_video.py "${ARGS[@]}"
       - name: Remember this slot is done for today
-        if: steps.gate.outputs.go == 'true' && (github.event_name == 'schedule' || inputs.post)
+        if: steps.gate.outputs.go == 'true' && (steps.slot.outputs.auto == 'true' || inputs.post)
         run: mkdir -p .posted && echo "${{ steps.slot.outputs.key }}" > .posted/done
       - uses: actions/cache/save@v4
-        if: steps.gate.outputs.go == 'true' && (github.event_name == 'schedule' || inputs.post)
+        if: steps.gate.outputs.go == 'true' && (steps.slot.outputs.auto == 'true' || inputs.post)
         continue-on-error: true
         with:
           path: .posted
