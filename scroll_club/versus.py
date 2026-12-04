@@ -39,7 +39,8 @@ def script(day_ordinal=None):
     from . import growth
     day = day_ordinal or dt.date.today().toordinal()
     n_sets = len(PAIRS) // PER_VIDEO
-    k = (day // 6) % n_sets
+    # posts Wednesdays and Fridays: a new set each time (ordinal % 7: 3 = Wed, 5 = Fri)
+    k = (2 * (day // 7) + (1 if day % 7 == 5 else 0)) % n_sets
     picks = PAIRS[k * PER_VIDEO:(k + 1) * PER_VIDEO]
     hook = HOOKS[k % len(HOOKS)]
     label = "PAID VS FREE"
