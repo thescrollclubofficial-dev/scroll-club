@@ -121,12 +121,25 @@ def gh(path, **params):
 
 
 LOG_PATTERNS = [
-    (r"Skipping: GitHub started this run too long after", "GitHub started a run too late, so it skipped"),
-    (r"::warning::(.*)", None),
+    (r"Skipping: GitHub started this run too long after", "GitHub started it too late, so it skipped"),
+    (r"##\[warning\](.*)", None),
+    (r"##\[error\](.*)", None),
     (r"\[youtube\] upload failed: (.*)", "YouTube upload failed: {}"),
-    (r"Instagram API error (\d+)", "Instagram API error {}"),
-    (r"Could not process the (.*)", "Instagram could not process the {}"),
+    (r"upload attempt \d failed \((Instagram API error \d+)", "{} (retried)"),
 ]
+
+
+def output_only(log):
+    """Drop the echoed workflow script (between '##[group]Run' and '##[endgroup]')."""
+    keep, inside = [], False
+    for line in log.splitlines():
+        if "##[group]Run " in line:
+            inside = True
+        elif "##[endgroup]" in line:
+            inside = False
+        elif not inside:
+            keep.append(line)
+    return "\n".join(keep)
 
 
 def gh_runs(day):
@@ -145,11 +158,11 @@ def gh_runs(day):
                     "time": to_ct(run["created_at"]), "notes": []}
             try:
                 for job in gh(f"actions/runs/{run['id']}/jobs").json().get("jobs", []):
-                    log = gh(f"actions/jobs/{job['id']}/logs").text
+                    log = output_only(gh(f"actions/jobs/{job['id']}/logs").text)
                     for pat, msg in LOG_PATTERNS:
                         for m in re.finditer(pat, log):
                             g = m.group(1) if m.groups() else ""
-                            if "::warning::" in pat and "Node.js" in g:
+                            if "Node.js" in g or "exit code" in g:
                                 continue
                             note = (msg.format(g) if msg else g).strip()[:200]
                             if note and note not in item["notes"]:
@@ -279,7 +292,7 @@ def check(day, now):
             head = "failed" if r["conclusion"] == "failure" else "warnings"
             lines.append(f"- [{r['name']} #{r['n']}]({r['url']}) {hm(r['time'])}, {head}: "
                          + ("; ".join(r["notes"]) or "see log"))
-            if r["conclusion"] == "failure":
+            if r["conclusion"] == "failure" and r["event"] == "schedule":
                 problems.append(f"{r['name']} #{r['n']} failed")
 
     status = "✅ All posted" if not problems else f"❌ {len(problems)} problem(s)"
