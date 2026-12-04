@@ -96,9 +96,8 @@ def episode(day=None):
 
 
 def script(day_ordinal=None):
-    """Today's story-day reel: a true story, or a parable on every other story day."""
-    day = day_ordinal or dt.date.today().toordinal()
-    return parable_script(day) if is_parable_day(day) else true_story(day)
+    """Today's story-day reel (parables are an extra Reel, see make_video.py)."""
+    return true_story(day_ordinal)
 
 
 def true_story(day_ordinal=None):
@@ -125,7 +124,8 @@ def true_story(day_ordinal=None):
 # is the lesson, then a question people answer with their own story.
 # These are traditional stories, retold in our own words. Stock footage (search
 # words in the last field) plays behind them when a Pixabay/Pexels key is set.
-# They alternate with the true stories on story days.
+# They post as an EXTRA Reel after the midday Reel about 1 day in 4 (make_video.py),
+# so they never take a true story's place.
 # (hook, [(headline, line) x3], (lesson headline, lesson line), question, footage search)
 PARABLES = [
     ("One crab almost climbed out of the bucket.",
@@ -192,16 +192,16 @@ PARABLES = [
 
 
 def is_parable_day(day_ordinal):
-    """Story days come in pairs; every other pair tells a parable instead."""
-    return (day_ordinal // 4) % 2 == 1
+    """About 1 day in 4, from 6 Dec (a day that is never a story day)."""
+    return day_ordinal >= PARABLE_START.toordinal() and day_ordinal % 4 == 2
 
 
 def parable_script(day_ordinal=None):
     from . import growth
     day = day_ordinal or dt.date.today().toordinal()
-    hook, beats, (pay_h, pay_v), question, query = PARABLES[(day // 8) % len(PARABLES)]
+    n = max(1, (day - PARABLE_START.toordinal()) // 4 + 1)
+    hook, beats, (pay_h, pay_v), question, query = PARABLES[(n - 1) % len(PARABLES)]
     label = "LIFE LESSON"
-    n = max(1, (dt.date.fromordinal(day) - LAUNCH).days // 8 + 1)
     segs = [{"kind": "hook", "voice": hook, "headline": hook.upper(),
              "sub": f"LIFE LESSON #{n}", "label": label}]
     tags = ["THE STORY", "THEN...", "UNTIL..."]
@@ -218,3 +218,4 @@ def parable_script(day_ordinal=None):
 
 
 PARABLE_MARKER = "#lifelessons"
+PARABLE_START = dt.date(2026, 12, 6)
