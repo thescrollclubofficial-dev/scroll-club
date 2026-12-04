@@ -8,6 +8,8 @@ Examples:
   python make_video.py --script my.json     # render a hand-written script
   python make_video.py --pillar "aesthetic clips"  # calm stock-footage loop + quote
   python make_video.py --pillar depth       # "what if you dug straight down?" scale reel
+  python make_video.py --pillar parable     # old story + life lesson over stock footage
+  python make_video.py --pillar sketch      # the pen draws today's visual metaphor (7.5 s)
 """
 import argparse
 import datetime as dt
@@ -63,6 +65,12 @@ def main():
         with open(video[:-4] + "-caption.txt", "w") as f:
             f.write(caption)
         print("\nCAPTION:\n" + caption)
+    elif pillar.lower() in ("sketch", "visual metaphor"):
+        from scroll_club import sketch
+        pillar = sketch.TOPIC
+        video, caption = sketch.make_reel(os.path.join(OUT, f"{dt.date.today().isoformat()}-sketch.mp4"))
+        script = {"caption": caption}
+        print("\nCAPTION:\n" + caption)
     elif pillar.lower() in ("aesthetic clips", "aesthetic", "ambient"):
         from scroll_club import ambient
         pillar = ambient.TOPIC
@@ -81,6 +89,18 @@ def main():
     if "segments" in script:
         stem = f"{dt.date.today().isoformat()}-{script.get('title', 'video')}"
         video = render.render(script, os.path.join(OUT, stem + ".mp4"))
+        credits = []
+        if script.get("footage_credit"):
+            credits.append(script["footage_credit"])
+        if pillar != "news":  # strategy 26: "wait for it" clip first, its payoff at the end
+            from scroll_club import anticipation
+            hook = anticipation.apply(video)
+            if hook:
+                credits.append(f"Hook clip: {hook}")
+        if credits:  # credit the stock footage, just above the hashtags
+            head, _, tags = script["caption"].rpartition("\n\n")
+            script["caption"] = "\n\n".join([head, "\n".join(credits), tags]) if head else \
+                script["caption"] + "\n\n" + "\n".join(credits)
         with open(os.path.join(OUT, stem + ".json"), "w") as f:
             json.dump(script, f, indent=2)
         with open(os.path.join(OUT, stem + "-caption.txt"), "w") as f:
