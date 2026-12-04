@@ -96,6 +96,12 @@ def episode(day=None):
 
 
 def script(day_ordinal=None):
+    """Today's story-day reel: a true story, or a parable on every other story day."""
+    day = day_ordinal or dt.date.today().toordinal()
+    return parable_script(day) if is_parable_day(day) else true_story(day)
+
+
+def true_story(day_ordinal=None):
     from . import growth
     day = day_ordinal or dt.date.today().toordinal()
     bucket, hook, beats, (pay_h, pay_v), detail = STORIES[(day // 4) % len(STORIES)]
@@ -111,3 +117,104 @@ def script(day_ordinal=None):
     caption = growth.caption(TOPIC, hook, "Who needs to hear this today? Send it to them.", detail)
     caption += " #truestory"
     return {"segments": segs, "caption": caption, "title": "true-story"}
+
+
+# ---------------------------------------------------------------- parables
+# Strategy 27 (from @figureitout.g's animated moral stories, 326K likes, shared in DMs):
+# an old story told in the same hook -> tension -> payoff shape, where the payoff
+# is the lesson, then a question people answer with their own story.
+# These are traditional stories, retold in our own words. Stock footage (search
+# words in the last field) plays behind them when a Pixabay/Pexels key is set.
+# They alternate with the true stories on story days.
+# (hook, [(headline, line) x3], (lesson headline, lesson line), question, footage search)
+PARABLES = [
+    ("One crab almost climbed out of the bucket.",
+     [("A Bucket Of Crabs", "A fisherman kept his crabs in an open bucket, with no lid."),
+      ("Why No Lid?", "Every time one crab climbed to the edge, the others grabbed its legs."),
+      ("Back Down", "They pulled it back in. Every single time. Not one ever got out.")],
+     ("Watch Who Pulls You Down", "Some people grab your legs the moment you start to climb. Climb anyway, and climb away."),
+     "Have you ever had to leave a group to grow?", "crabs"),
+    ("A thin rope was holding a full-grown elephant.",
+     [("Tied As A Baby", "When the elephant was small, it was tied to a post with a rope."),
+      ("It Tried And Tried", "It pulled for days and couldn't break free, so it stopped trying."),
+      ("Years Later", "Now it was huge. One pull would snap that rope. It never pulled.")],
+     ("Old Limits Aren't Real", "Some of the ropes holding you are just old beliefs. Test them again."),
+     "What's one rope you finally broke?", "elephant"),
+    ("His only horse ran away, and the village said, what bad luck.",
+     [("Maybe", "The old farmer just said, maybe. Days later, the horse came back with wild horses."),
+      ("Good Luck?", "The village cheered. Maybe, he said. Then his son broke his leg riding one."),
+      ("Bad Luck?", "Then soldiers came to take every young man to war. His son, with a broken leg, stayed home.")],
+     ("You Don't Know The Ending Yet", "Good or bad? It's too early to say. Don't judge your story halfway through."),
+     "What 'bad' thing turned out to be good for you?", "horse field"),
+    ("The old donkey fell into a dry well.",
+     [("No Way Out", "The farmer couldn't lift it out, so he decided to fill the well with dirt."),
+      ("Shovel After Shovel", "Dirt rained down on the donkey's back. It cried at first. Then it went quiet."),
+      ("Everyone Looked Down", "With every shovel, the donkey shook the dirt off and stepped on top of it.")],
+     ("Shake It Off, Step Up", "The dirt meant to bury it lifted it out. Use what's thrown at you as a step."),
+     "What's something that tried to bury you, but lifted you?", "donkey"),
+    ("A woodcutter worked harder every day and cut fewer trees.",
+     [("Day One", "He cut eighteen trees. His boss was amazed."),
+      ("Every Day After", "He worked longer and harder, but it was fifteen trees, then ten, then seven."),
+      ("The Question", "His boss asked, when did you last sharpen your axe? He said he had no time.")],
+     ("Sharpen The Axe", "Rest, learn and recover. Working harder with a dull axe is still a dull axe."),
+     "What's your way to sharpen the axe?", "chopping wood axe"),
+    ("A man saw a butterfly struggling to get out of its cocoon.",
+     [("He Wanted To Help", "For hours it pushed against a tiny hole, so he cut the cocoon open."),
+      ("It Came Out Easily", "But its body was swollen and its wings were small and crumpled."),
+      ("It Never Flew", "The struggle was what pushed strength into its wings. He took that away.")],
+     ("The Struggle Builds The Wings", "What feels hard right now might be what makes you able to fly."),
+     "What struggle made you stronger?", "butterfly"),
+    ("One of the water pots had a crack in it.",
+     [("Every Day", "A man carried two pots of water home. The cracked one arrived half empty."),
+      ("The Pot Was Ashamed", "For two years it felt useless next to the perfect pot."),
+      ("Look At The Path", "The man said, look at your side of the path. Flowers were blooming all along it.")],
+     ("Your Cracks Water Flowers", "I planted seeds on your side, he said. What you think is a flaw is helping someone grow."),
+     "What 'flaw' of yours turned out to be a gift?", "flowers path"),
+    ("Thousands of starfish were dying on the beach.",
+     [("After A Storm", "The tide had left them on the sand, drying in the sun."),
+      ("One At A Time", "A child was picking them up and throwing them back into the sea."),
+      ("A Man Laughed", "There are thousands, he said. You can't make a difference.")],
+     ("It Mattered To That One", "The child threw one more and said, it made a difference to that one."),
+     "Who made a difference to you?", "starfish beach"),
+    ("The teacher filled a jar with big rocks and asked, is it full?",
+     [("Yes, It's Full", "The class said yes. He poured in pebbles, and they slid between the rocks."),
+      ("Now Is It Full?", "He poured in sand, and it filled every gap that was left."),
+      ("Then He Asked", "If I had poured the sand in first, would the rocks have fit? No.")],
+     ("Big Rocks First", "Health, family, your goals. Put them in first, or the small stuff fills your life."),
+     "What's one big rock in your jar?", "stones jar"),
+    ("A stonecutter wished he was powerful.",
+     [("The Sun", "He became the sun, burning everything. Then a cloud blocked him."),
+      ("The Cloud", "He became the cloud, then the wind that pushed it, until a mountain stopped the wind."),
+      ("The Mountain", "He became the mountain. Then he felt something chipping away at his feet.")],
+     ("It Was A Stonecutter", "Chasing someone else's power can bring you right back to where you started. Be good at being you."),
+     "What did you finally stop comparing?", "mountain"),
+]
+
+
+def is_parable_day(day_ordinal):
+    """Story days come in pairs; every other pair tells a parable instead."""
+    return (day_ordinal // 4) % 2 == 1
+
+
+def parable_script(day_ordinal=None):
+    from . import growth
+    day = day_ordinal or dt.date.today().toordinal()
+    hook, beats, (pay_h, pay_v), question, query = PARABLES[(day // 8) % len(PARABLES)]
+    label = "LIFE LESSON"
+    n = max(1, (dt.date.fromordinal(day) - LAUNCH).days // 8 + 1)
+    segs = [{"kind": "hook", "voice": hook, "headline": hook.upper(),
+             "sub": f"LIFE LESSON #{n}", "label": label}]
+    tags = ["THE STORY", "THEN...", "UNTIL..."]
+    for i, (h, v) in enumerate(beats):
+        segs.append({"kind": "story", "n": i + 1, "total": len(beats) + 1, "tag": tags[i],
+                     "source": "", "label": label, "headline": h, "voice": v})
+    segs.append({"kind": "payoff", "label": label, "tag": "THE LESSON", "headline": pay_h.upper(),
+                 "voice": pay_v})
+    segs.append({"kind": "outro", "label": label, "headline": question.upper(),
+                 "voice": question + " Tell me in the comments, and follow for more life lessons."})
+    caption = growth.caption(TOPIC, hook, question + " Comment below.", pay_v)
+    caption += " " + PARABLE_MARKER
+    return {"segments": segs, "caption": caption, "title": "parable", "footage": query}
+
+
+PARABLE_MARKER = "#lifelessons"
