@@ -183,8 +183,11 @@ def pillar_script(pillar, recent=""):
                                     versus.is_versus_day(dt.date.today().toordinal())):
         return versus.script()
     from . import story
-    if pillar in ("story", "true story") or (pillar == story.TOPIC and
-                                           story.is_story_day(dt.date.today().toordinal())):
+    if pillar in ("parable", "life lesson"):
+        return story.parable_script()
+    if pillar in ("story", "true story"):
+        return story.true_story()
+    if pillar == story.TOPIC and story.is_story_day(dt.date.today().toordinal()):
         return story.script()
     from . import fakefact
     if pillar == "fake fact" or (pillar == fakefact.TOPIC and
