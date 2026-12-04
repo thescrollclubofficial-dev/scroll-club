@@ -15,7 +15,7 @@ import datetime as dt
 import json
 import os
 
-from make_video import ROTATION, pillar_for
+from make_video import ROTATION, pillar_for, topic_of
 from scroll_club import carousel
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
@@ -24,11 +24,9 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
 def topic_for(day=None):
     day = day or dt.date.today()
     from scroll_club import rotation  # leans toward what the weekly report says works
-    if rotation.tuned(ROTATION):
-        reels = (pillar_for("midday", day), pillar_for("evening", day))
-        return rotation.pick_one(ROTATION, day, "carousel", avoid=reels)
-    # different offset from the reels so the carousel isn't the same topic as midday
-    return ROTATION[(day.toordinal() + 1) % len(ROTATION)]
+    # never the same topic as today's two reels
+    reels = (topic_of(pillar_for("midday", day)), topic_of(pillar_for("evening", day)))
+    return rotation.pick_one(ROTATION, day, "carousel", avoid=reels)
 
 
 def main():
