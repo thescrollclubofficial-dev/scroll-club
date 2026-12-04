@@ -98,6 +98,7 @@ def main():
 def sketch_day(args, day):
     """Strategy 25: the 4 PM post is one visual-metaphor drawing (+ a 7.5 s pen-drawing reel)."""
     from scroll_club import sketch
+    os.makedirs(OUT, exist_ok=True)
     stem = f"{day.isoformat()}-sketch"
     image, cap = sketch.make_image(os.path.join(OUT, stem + ".jpg"), day)
     open(os.path.join(OUT, stem + "-caption.txt"), "w").write(cap)
