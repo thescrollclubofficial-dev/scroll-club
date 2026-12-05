@@ -239,6 +239,18 @@ def thumbnail(frame_png, scene, out_jpg):
 
 
 # ---------------------------------------------------------------- build
+def _tags(tags, limit=450):
+    """YouTube allows 500 characters of tags in total (quotes around tags with spaces count)."""
+    out, used = [], 0
+    for t in tags:
+        cost = len(t) + (2 if " " in t else 0) + 1
+        if used + cost > limit:
+            break
+        out.append(t)
+        used += cost
+    return out
+
+
 def build(name, hours, out_dir, preview=False):
     """Returns (video_path, thumb_path, metadata dict)."""
     sc = SCENES[name]
@@ -305,8 +317,8 @@ def build(name, hours, out_dir, preview=False):
         "Instagram: @thescrollclub.official", "", " ".join(sc.get("hashtags", []))])
     title = sc["title"] if not preview else "[preview] " + sc["title"]
     meta = {"snippet": {"title": title[:100], "description": desc[:5000],
-                        "tags": sc.get("tags", [])[:30], "categoryId": sc.get("category", "10"),
-                        "defaultLanguage": "en", "defaultAudioLanguage": "zxx"},
+                        "tags": _tags(sc.get("tags", [])), "categoryId": sc.get("category", "10"),
+                        "defaultLanguage": "en"},
             "status": {"privacyStatus": "private" if preview else
                        (os.environ.get("YT_PRIVACY", "private").strip() or "private"),
                        "selfDeclaredMadeForKids": False}}
