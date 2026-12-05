@@ -11,6 +11,7 @@ Examples:
   python make_video.py --pillar parable     # old story + life lesson over stock footage
                                             # (also posted as an extra Reel after midday, 1 day in 4)
   python make_video.py --pillar sketch      # the pen draws today's visual metaphor (7.5 s)
+  python make_video.py --pillar trend       # our own reel about what's viral right now (strategy 29)
 """
 import argparse
 import datetime as dt
@@ -116,6 +117,12 @@ def main():
         with open(video[:-4] + "-caption.txt", "w") as f:
             f.write(caption)
         print("\nCAPTION:\n" + caption)
+    elif pillar.lower() in ("trend", "trending"):
+        from scroll_club import trends
+        script = trends.script()
+        if script is None:  # nothing safe/trending to make: post nothing this time
+            return
+        pillar = script["trend_topic"]
     elif args.script:
         script = json.load(open(args.script))
     elif pillar == "news":
