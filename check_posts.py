@@ -8,6 +8,7 @@ schedule:
   4 PM   carousel             (+ Story)
          sketch image, Tue + Fri from 8 Dec (+ Story)
   7 PM   topic Reel           (+ Story + YouTube Short)
+Mondays also: 6:13 AM copy-the-system research run (systems.yml, posts nothing).
 
 Each slot is started by GitHub's own schedule and by the outside timer
 (cron-job.org, 8 AM / 12 PM / 4 PM / 7 PM); the second one skips, so skipped
@@ -151,7 +152,7 @@ def gh_runs(day):
     start = dt.datetime.combine(day, dt.time(0), CT).astimezone(UTC)
     end = start + dt.timedelta(days=1, hours=6)
     runs = []
-    for wf in ("daily.yml", "carousel.yml"):
+    for wf in ("daily.yml", "carousel.yml", "systems.yml"):
         r = gh(f"actions/workflows/{wf}/runs", per_page=50,
                created=f"{start:%Y-%m-%dT%H:%M:%SZ}..{end:%Y-%m-%dT%H:%M:%SZ}")
         if r is None:
@@ -295,6 +296,15 @@ def check(day, now):
         # now that GitHub's schedule and the outside timer both start each slot
         for r in runs:
             r["notes"] = [n for n in r["notes"] if "too late, so it skipped" not in n]
+        research = [r for r in runs if r["name"].startswith("Weekly copy-the-system")]
+        if day.weekday() == 0:  # Mondays: the weekly copy-the-system research (strategy 31)
+            done = [r for r in research if r["conclusion"] == "success"]
+            due = dt.datetime.combine(day, dt.time(12), CT)  # 6:13 AM + GitHub delays
+            if done:
+                lines.append(f"\n✅ Weekly research ran {hm(done[0]['time'])}.")
+            elif now >= due:
+                lines.append("\n❌ Weekly copy-the-system research did not run today.")
+                problems.append("Weekly research did not run")
         bad = [r for r in runs if r["conclusion"] == "failure" or r["notes"]]
         sched = [r for r in runs if r["event"] == "schedule"]
         timer = [r for r in runs if r.get("timer")]
