@@ -24,24 +24,59 @@ on:
         description: "Also post the 7-second reel?"
         type: boolean
         default: false
+      timer:
+        description: "Leave unticked. The outside timer (cron-job.org) ticks it: the run then acts like a scheduled one."
+        type: boolean
+        default: false
+
+concurrency:
+  group: daily-carousel
+  cancel-in-progress: false
 
 jobs:
   make:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Check day (GitHub schedule and outside timer post once per day)
+        id: day
+        env:
+          EVENT: ${{ github.event_name }}
+          TIMER: ${{ inputs.timer }}
+        run: |
+          AUTO=false
+          if [ "$EVENT" = "schedule" ] || [ "$TIMER" = "true" ]; then AUTO=true; fi
+          echo "auto=$AUTO" >> "$GITHUB_OUTPUT"
+          echo "key=carousel-posted-$(TZ=America/Chicago date +%F)" >> "$GITHUB_OUTPUT"
+      - name: Was today's carousel already posted?
+        id: done
+        if: steps.day.outputs.auto == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: .posted
+          key: ${{ steps.day.outputs.key }}
+          lookup-only: true
+      - name: Stop if already posted today
+        if: steps.done.outputs.cache-hit == 'true'
+        run: echo "Today's carousel was already posted; nothing to do."
       - uses: actions/checkout@v4
+        if: steps.done.outputs.cache-hit != 'true'
       - uses: actions/setup-python@v5
+        if: steps.done.outputs.cache-hit != 'true'
         with:
           python-version: "3.12"
           cache: pip
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-inter
+        if: steps.done.outputs.cache-hit != 'true'
       - run: pip install -r requirements.txt
+        if: steps.done.outputs.cache-hit != 'true'
       - uses: actions/cache@v4
+        if: steps.done.outputs.cache-hit != 'true'
         with:
           path: ~/.cache/kokoro
           key: kokoro-v1.0
       - name: Make carousel, static post and 7-second reel (and post if enabled)
+        if: steps.done.outputs.cache-hit != 'true'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
@@ -55,24 +90,33 @@ jobs:
           MANUAL_POST: ${{ inputs.post }}
           POST_STATIC: ${{ inputs.post_static }}
           POST_REEL: ${{ inputs.post_reel }}
-          EVENT: ${{ github.event_name }}
+          AUTO_RUN: ${{ steps.day.outputs.auto }}
           AUTO_POST: ${{ vars.AUTO_POST }}
           AUTO_STORY: ${{ vars.AUTO_STORY }}  # also share each post to the Story
         run: |
+          POSTED=""
           ARGS=(--reel)
           if [ -n "$TOPIC" ]; then ARGS+=(--topic "$TOPIC"); fi
           if [ -n "$STYLE" ]; then ARGS+=(--style "$STYLE"); fi
           if [ "$MANUAL_POST" = "true" ]; then
             ARGS+=(--post)
-          elif [ "$EVENT" = "schedule" ] && [ "$AUTO_POST" = "true" ]; then
+          elif [ "$AUTO_RUN" = "true" ] && [ "$AUTO_POST" = "true" ]; then
             # auto-post only once the image host is set up, so the daily run doesn't fail
-            if [ -n "$MEDIA_TOKEN" ]; then ARGS+=(--post)
+            if [ -n "$MEDIA_TOKEN" ]; then ARGS+=(--post); POSTED=1
             else echo "::warning::Carousel made but not posted: add the MEDIA_TOKEN secret (README, Carousels)."; fi
           fi
           if [ "$POST_STATIC" = "true" ]; then ARGS+=(--post-static); fi
           if [ "$POST_REEL" = "true" ]; then ARGS+=(--post-reel); fi
           python make_carousel.py "${ARGS[@]}"
+          if [ -n "$POSTED" ]; then mkdir -p .posted && echo done > .posted/done; fi
+      - uses: actions/cache/save@v4
+        if: steps.done.outputs.cache-hit != 'true' && hashFiles('.posted/done') != ''
+        continue-on-error: true
+        with:
+          path: .posted
+          key: ${{ steps.day.outputs.key }}
       - uses: actions/upload-artifact@v4
+        if: steps.done.outputs.cache-hit != 'true'
         with:
           name: carousel-${{ github.run_number }}
           if-no-files-found: ignore
