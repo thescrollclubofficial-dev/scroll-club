@@ -22,10 +22,14 @@ def main():
     ap.add_argument("--hours", type=float, default=10)
     ap.add_argument("--preview", action="store_true", help="2-minute version, uploaded private")
     ap.add_argument("--upload", action="store_true", help="upload to YouTube")
+    ap.add_argument("--privacy", choices=["private", "unlisted", "public"],
+                    help="override YT_PRIVACY for this upload")
     args = ap.parse_args()
     video, thumb, meta = longplay.build(args.scene, args.hours, OUT, preview=args.preview)
     print(f"[longplay] done: {video} ({os.path.getsize(video) / 1e9:.2f} GB)")
     print("TITLE:", meta["snippet"]["title"])
+    if args.privacy and not args.preview:
+        meta["status"]["privacyStatus"] = args.privacy
     if args.upload:
         from scroll_club import yt_long
         yt_long.upload(video, meta, thumb)
