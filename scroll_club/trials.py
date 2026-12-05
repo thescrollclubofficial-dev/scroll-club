@@ -19,6 +19,10 @@ STATE = os.path.join(ROOT, "state", "trials.json")
 OUT = os.path.join(ROOT, "output")
 STYLES = ["curiosity", "bold claim", "relatable pain"]
 JUDGE_AFTER_H = 44  # about 2 days (the workflow runs daily; allows for late starts)
+# Instagram only allows Trial Reels once a professional account has 200 followers
+# (error 2207081 "Trial Reel Not Enough Followers"). Below that the test waits quietly
+# and starts by itself the first day the page passes it.
+MIN_FOLLOWERS = 200
 
 HOOKS_PROMPT = """Here is a short Instagram Reel. Its first line (the hook) is:
 "{hook}"
@@ -91,6 +95,15 @@ def render_one(script):
     return render.render(script, path)
 
 
+def followers():
+    from . import insights
+    try:
+        return insights.Api().account().get("followers_count", 0)
+    except Exception as e:
+        print(f"[trials] could not read the follower count ({e})")
+        return None
+
+
 def pending(state):
     return next((t for t in state["tests"] if t.get("status") == "testing"), None)
 
@@ -99,6 +112,12 @@ def start(topic, mode="post"):
     """mode: 'post' = publish 3 Trial Reels; 'check' = upload them but stop before
     publishing (nothing goes public); 'dry-run' = only render the 3 videos."""
     from . import instagram, writer
+    if mode in ("post", "check"):
+        n = followers()
+        if n is not None and n < MIN_FOLLOWERS:
+            print(f"[trials] {n} followers; Instagram allows Trial Reels from {MIN_FOLLOWERS}. "
+                  "Waiting until then (nothing made or posted).")
+            return None
     script = writer.pillar_script(topic)
     vs = variants(script)
     if not vs:
@@ -110,10 +129,16 @@ def start(topic, mode="post"):
         video = render_one(v["script"])
         entry = {"style": v["style"], "hook": v["hook"], "script": v["script"]}
         if mode in ("post", "check"):
-            entry["media_id"] = instagram.post_reel(video, v["script"]["caption"], trial=True,
-                                                    publish=(mode == "post"))
+            try:
+                entry["media_id"] = instagram.post_reel(video, v["script"]["caption"], trial=True,
+                                                        publish=(mode == "post"))
+            except RuntimeError as e:
+                if "trial reel" not in str(e).lower():
+                    raise
+                print(f"::warning::Instagram refused the Trial Reel, test stopped: {str(e)[:300]}")
+                break
         test["variants"].append(entry)
-    if mode == "post":
+    if mode == "post" and test["variants"] and all("media_id" in v for v in test["variants"]):
         state = load()
         state["tests"].append(test)
         state["tests"] = state["tests"][-30:]
