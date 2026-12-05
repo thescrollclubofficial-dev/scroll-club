@@ -342,6 +342,11 @@ def render(script, out_path):
             "-movflags", "+faststart", out_path]
     ff = subprocess.Popen(cmd, stdin=subprocess.PIPE)
 
+    card_style = script.get("style") == "newscard"  # bold news-card look (newscard.py)
+    if card_style:
+        from . import newscard
+        n_stories = sum(1 for s in segs if s["kind"] == "story")
+        date_label = script.get("date_label", "")
     seg_starts = np.cumsum([0] + durs)
     timings = [voice.word_timings(s["voice"], d) for s, d in zip(segs, durs)]
     for f in range(n_frames):
@@ -359,7 +364,10 @@ def render(script, out_path):
                 clip = None
         if base is None:
             base = Image.fromarray(bg[pan:pan + H]).convert("RGBA")
-        frame = draw_segment(base, segs[i], lt, durs[i], timings[i], t / total, t, total)
+        if card_style:
+            frame = newscard.draw(segs[i], lt, durs[i], timings[i], t, total, n_stories, date_label)
+        else:
+            frame = draw_segment(base, segs[i], lt, durs[i], timings[i], t / total, t, total)
         ff.stdin.write(frame.convert("RGB").tobytes())
     ff.stdin.close()
     if clip:
