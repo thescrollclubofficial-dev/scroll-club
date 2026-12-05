@@ -22,6 +22,7 @@ regions/topics; avoid three stories on the same conflict). For each story write:
 - "tag": one word category, e.g. POLITICS, TECH, WORLD, ECONOMY, SCIENCE
 - "voice": ONE spoken sentence, 14-24 words, neutral, faithful to the source
 - "source": the source name exactly as given
+- "highlight": the 1-2 most important words from your headline, copied exactly
 
 Also write "caption": an Instagram caption (2 short lines summarising the stories,
 then "Sources: ..." then 8-10 relevant hashtags including #news #worldnews
@@ -122,7 +123,14 @@ def news_script(headlines):
                      "headline": "WHICH STORY: 1, 2 OR 3?"})
     from . import growth
     cap = data["caption"].rstrip() + "\n\n" + growth.KEYWORDS["news"][0].upper() + growth.KEYWORDS["news"][1:] + "."
-    return {"segments": segments, "caption": cap, "title": "briefing"}
+    script = {"segments": segments, "caption": cap, "title": "briefing"}
+    from . import newscard
+    if newscard.is_card_day():  # every other day: the bold news-card look
+        script.update(style="newscard", date_label=_today())
+        newscard.assign_colors(segments)
+        segments[0]["_stories"] = [x for x in segments if x["kind"] == "story"]
+        print("[writer] news style: card")
+    return script
 
 
 def _template_news(headlines):
