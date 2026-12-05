@@ -8,8 +8,8 @@ name: Trending remake reel
 
 on:
   schedule:
-    - cron: "37 16 * * *"   # 10:37 AM Central
-    - cron: "37 4 * * *"    # 10:37 PM Central
+    - cron: "7 15 * * *"    # 9:07 AM Central (Instagram morning peak)
+    - cron: "7 3 * * *"     # 9:07 PM Central (YouTube + Instagram evening peak)
   workflow_dispatch:
     inputs:
       post:
