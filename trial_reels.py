@@ -34,9 +34,7 @@ def main():
             return
     topic = args.topic or topic_for()
     print(f"[trials] new test: {topic} (mode {args.mode})")
-    test = trials.start(topic, args.mode)
-    if not test:
-        print("::warning::Trial test skipped (no Claude key or no hooks)")
+    trials.start(topic, args.mode)
 
 
 if __name__ == "__main__":
