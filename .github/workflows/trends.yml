@@ -1,0 +1,93 @@
+name: Trending remake reel
+
+# Strategy 29. Every 12 hours: read what's going viral (YouTube Shorts + Google Trends),
+# let Claude pick one safe trend that fits the page, and make OUR OWN reel about it
+# (never the other video itself). Posts to Instagram (+ Story) and YouTube Shorts.
+# Scheduled runs only happen when the repo variable TREND_REELS is "true".
+# Used trends are saved in state/trends.json so none repeats.
+
+on:
+  schedule:
+    - cron: "37 16 * * *"   # 10:37 AM Central
+    - cron: "37 4 * * *"    # 10:37 PM Central
+  workflow_dispatch:
+    inputs:
+      post:
+        description: "Post to Instagram?"
+        type: boolean
+        default: false
+      youtube:
+        description: "Upload to YouTube Shorts?"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # to save state/trends.json
+
+concurrency:
+  group: trend-reel
+  cancel-in-progress: false
+
+jobs:
+  trend:
+    if: github.event_name == 'workflow_dispatch' || vars.TREND_REELS == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-inter
+      - run: pip install -r requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/kokoro
+          key: kokoro-v1.0
+      - name: Make the trend reel (and post if enabled)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          YT_API_KEY: ${{ secrets.YT_API_KEY }}          # reads trending Shorts (optional)
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          AUTO_STORY: ${{ vars.AUTO_STORY }}
+          KEYWORD_CTA: ${{ vars.AUTO_DM }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_PRIVACY: ${{ vars.YT_PRIVACY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          TZ: America/Chicago
+          EVENT: ${{ github.event_name }}
+          MANUAL_POST: ${{ inputs.post }}
+          MANUAL_YT: ${{ inputs.youtube }}
+          AUTO_POST: ${{ vars.AUTO_POST }}
+          YT_POST: ${{ vars.YT_POST }}
+        run: |
+          ARGS=(--pillar trend)
+          if [ "$MANUAL_POST" = "true" ] || { [ "$EVENT" = "schedule" ] && [ "$AUTO_POST" = "true" ]; }; then
+            ARGS+=(--post)
+          fi
+          if [ "$MANUAL_YT" = "true" ] || { [ "$EVENT" = "schedule" ] && [ "$YT_POST" = "true" ]; }; then
+            ARGS+=(--youtube)
+          fi
+          python make_video.py "${ARGS[@]}"
+      - name: Remember which trend was used
+        if: success() && (github.event_name == 'schedule' || inputs.post || inputs.youtube)
+        run: |
+          git config user.name "scroll-club-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          [ -f state/trends.json ] || exit 0
+          git add state/trends.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Trend reels: remember used trend"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trend-${{ github.run_number }}
+          if-no-files-found: ignore
+          path: output/
+          retention-days: 14
