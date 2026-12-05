@@ -347,6 +347,13 @@ def render(script, out_path):
         from . import newscard
         n_stories = sum(1 for s in segs if s["kind"] == "story")
         date_label = script.get("date_label", "")
+        try:  # dry-run every segment once; any problem -> classic look, never a missed post
+            for s, d in zip(segs, durs):
+                for lt in (0.0, d / 2, max(d - 0.05, 0.0)):
+                    newscard.draw(s, lt, d, voice.word_timings(s["voice"], d), lt, total, n_stories, date_label)
+        except Exception as e:
+            print(f"[render] news card failed ({e!r}), using the classic look")
+            card_style = False
     seg_starts = np.cumsum([0] + durs)
     timings = [voice.word_timings(s["voice"], d) for s, d in zip(segs, durs)]
     for f in range(n_frames):
