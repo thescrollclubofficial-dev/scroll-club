@@ -3,6 +3,8 @@
 Reels already get an editor pass in writer._review (strategy 23); this adds the
 retention-editor role to it, and gives carousels the same second pass.
 
+Viral-score loop in EDITOR from @cookin.code (posts scored before posting, 85+ goes
+viral, under 70 gets swiped); numbers-as-words rule from @savirsuda's script prompt.
 From saved posts by @iknowig ("Act as a scroll-stopping copywriter...", "Act as a
 retention editor who watches content with a stopwatch..."), @thebizmomari and
 @milamarksonofficial ("Act as a social media growth strategist..."). Only used when
@@ -19,7 +21,9 @@ WRITER = (
     "and one that opens a loop they can't close without watching. Use the strongest. "
     "The hook is a promise to the viewer plus an unfair edge (what they get, and why "
     "this way beats the usual way), never a topic label like 'The psychology of...'. "
-    "Accuracy beats drama: never trade a true fact for a better hook.")
+    "Accuracy beats drama: never trade a true fact for a better hook. In spoken "
+    "'voice' lines, write numbers as words (twenty-four, not 24) so the narrator "
+    "reads them right; on-screen text keeps digits.")
 
 CAROUSEL = (
     "Act as a faceless content producer who has built three Instagram accounts past "
@@ -37,7 +41,10 @@ EDITOR = (
     "attention drops. Go through the draft line by line, find every line where a viewer "
     "would swipe away, and rewrite it so each line creates enough tension to pull the "
     "next. Keep every fact exactly as true as it was: do not add claims, numbers or names "
-    "that are not already in the draft.")
+    "that are not already in the draft. Before you answer, give the hook a viral score "
+    "out of 100 (85+ goes viral, 70-84 is solid, under 70 gets swiped). If it scores "
+    "under 85, write a stronger hook and score it again, up to three tries, and keep "
+    "the best. Do not include the score in the JSON.")
 
 EDIT_TASK = """Here is a draft {kind} as JSON:
 
