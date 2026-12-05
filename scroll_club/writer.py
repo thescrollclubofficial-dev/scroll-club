@@ -206,9 +206,9 @@ def pillar_script(pillar, recent=""):
     topic = pillar.split(" (")[0]
     data = None
     try:
-        from . import growth, outliers, roles
+        from . import growth, outliers, roles, trials
         data = _claude(PILLAR_PROMPT.format(pillar=pillar, recent=recent or "none",
-                                            hook_types=growth.HOOK_TYPES + outliers.trending(topic),
+                                            hook_types=growth.HOOK_TYPES + outliers.trending(topic) + trials.lesson(),
                                             retention=growth.RETENTION_RULES +
                                             (growth.MOTIVATION_FRAME if topic == "motivation" else "")),
                        system=roles.WRITER)
