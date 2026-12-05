@@ -25,6 +25,11 @@ on:
         description: "Upload to YouTube?"
         type: boolean
         default: true
+      privacy:
+        description: "Full video visibility (start private, check Claims in Studio, then publish)"
+        type: choice
+        options: [private, unlisted, public]
+        default: private
 
 jobs:
   pick:
@@ -73,7 +78,7 @@ jobs:
           YT_PRIVACY: ${{ vars.YT_PRIVACY }}
         run: |
           ARGS="--scene ${{ matrix.scene }}"
-          if [ "${{ inputs.mode }}" = "preview" ]; then ARGS="$ARGS --preview"; else ARGS="$ARGS --hours ${{ inputs.hours }}"; fi
+          if [ "${{ inputs.mode }}" = "preview" ]; then ARGS="$ARGS --preview"; else ARGS="$ARGS --hours ${{ inputs.hours }} --privacy ${{ inputs.privacy }}"; fi
           if [ "${{ inputs.upload }}" = "true" ]; then ARGS="$ARGS --upload"; fi
           python make_longplay.py $ARGS
           df -h /
