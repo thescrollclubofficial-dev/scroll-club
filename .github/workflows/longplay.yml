@@ -1,0 +1,89 @@
+name: Cozy 10-hour YouTube videos
+
+# Fireplace, snowy mountains and Christmas trees, each with royalty-free music.
+# Only runs when you press "Run workflow". "preview" makes a 2-minute version of each
+# and uploads it PRIVATE to YouTube (only you can see it in YouTube Studio).
+# "full" makes the long version and uploads it with the YT_PRIVACY setting.
+
+on:
+  workflow_dispatch:
+    inputs:
+      scene:
+        description: "Which video"
+        type: choice
+        options: [all, fireplace, snow, christmas]
+        default: all
+      mode:
+        description: "preview = 2-minute check, full = the long video"
+        type: choice
+        options: [preview, full]
+        default: preview
+      hours:
+        description: "Length of the full video in hours"
+        default: "10"
+      upload:
+        description: "Upload to YouTube?"
+        type: boolean
+        default: true
+
+jobs:
+  pick:
+    runs-on: ubuntu-latest
+    outputs:
+      scenes: ${{ steps.s.outputs.scenes }}
+    steps:
+      - id: s
+        run: |
+          if [ "${{ inputs.scene }}" = "all" ]; then
+            echo 'scenes=["fireplace","snow","christmas"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'scenes=["${{ inputs.scene }}"]' >> "$GITHUB_OUTPUT"
+          fi
+
+  video:
+    needs: pick
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        scene: ${{ fromJSON(needs.pick.outputs.scenes) }}
+    steps:
+      - name: Free disk space (a 10-hour HD file is ~30 GB)
+        if: inputs.mode == 'full'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost /usr/share/swift /usr/local/.ghcup /opt/microsoft || true
+          sudo docker image prune --all --force || true
+          df -h /
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-inter
+      - run: pip install requests pillow numpy
+      - name: Make the video
+        env:
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_PRIVACY: ${{ vars.YT_PRIVACY }}
+        run: |
+          ARGS="--scene ${{ matrix.scene }}"
+          if [ "${{ inputs.mode }}" = "preview" ]; then ARGS="$ARGS --preview"; else ARGS="$ARGS --hours ${{ inputs.hours }}"; fi
+          if [ "${{ inputs.upload }}" = "true" ]; then ARGS="$ARGS --upload"; fi
+          python make_longplay.py $ARGS
+          df -h /
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: longplay-${{ matrix.scene }}-${{ inputs.mode }}-${{ github.run_number }}
+          if-no-files-found: ignore
+          path: |
+            output/longplay/*-preview.mp4
+            output/longplay/*.jpg
+            output/longplay/*.json
+          retention-days: 14
