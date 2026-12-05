@@ -1,0 +1,47 @@
+name: Weekly copy-the-system research
+
+# Strategy 31. Mondays: Claude searches the web for small faceless channels that are
+# blowing up in each of our topics, breaks down the best 5, and saves the patterns to
+# research/systems.json. Every Claude-written script then uses those patterns.
+# Scheduled runs only happen when the repo variable SYSTEMS_RESEARCH is "true".
+
+on:
+  schedule:
+    - cron: "13 12 * * 1"   # Mondays 6:13 AM Central
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: "Optional: one topic, e.g. 'AI and tech tips' (blank = all)"
+        required: false
+
+permissions:
+  contents: write  # saves the report into research/
+
+jobs:
+  research:
+    if: github.event_name == 'workflow_dispatch' || vars.SYSTEMS_RESEARCH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Research
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TOPIC: ${{ inputs.topic }}
+          TZ: America/Chicago
+        run: |
+          if [ -n "$TOPIC" ]; then python research_systems.py "$TOPIC"; else python research_systems.py; fi
+          cat research/systems-$(date +%F).md >> "$GITHUB_STEP_SUMMARY"
+      - name: Save report to the repo
+        run: |
+          git config user.name "scroll-club-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add research/
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Weekly copy-the-system research $(date +%F)"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          exit 1
