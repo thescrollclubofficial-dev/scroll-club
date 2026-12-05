@@ -189,12 +189,14 @@ def playlist(tracks, out_wav, target_seconds, fade, seed):
 def ambience_bed(src, seconds, out_wav, level_db):
     """Loop a real ambience recording (fire / wind) under the music, seamless at the ends."""
     run(["ffmpeg", "-y", "-loglevel", "error", "-stream_loop", "-1", "-i", src, "-t", seconds + 6,
-         "-af", f"aresample={SR},loudnorm=I=-24:TP=-3,volume={level_db}dB", "-ac", "2",
+         "-af", f"aresample={SR},loudnorm=I=-24:TP=-3,aresample={SR},volume={level_db}dB", "-ac", "2",
          "-c:a", "pcm_s16le", out_wav + ".raw.wav"])
     # cross-fade the extra 6 s back over the start, so the bed loops without a seam
-    run(["ffmpeg", "-y", "-loglevel", "error", "-i", out_wav + ".raw.wav", "-filter_complex",
-         f"[0:a]asplit[a][b];[a]atrim=0:{seconds},asetpts=PTS-STARTPTS,afade=t=in:d=6:curve=tri[main];"
-         f"[b]atrim={seconds}:{seconds + 6},asetpts=PTS-STARTPTS,afade=t=out:d=6:curve=tri[tail];"
+    # (read the tail as a second input: an asplit would buffer the whole hour and fail)
+    run(["ffmpeg", "-y", "-loglevel", "error", "-i", out_wav + ".raw.wav",
+         "-ss", seconds, "-i", out_wav + ".raw.wav", "-filter_complex",
+         f"[0:a]atrim=0:{seconds},asetpts=PTS-STARTPTS,afade=t=in:d=6:curve=tri[main];"
+         f"[1:a]atrim=0:6,asetpts=PTS-STARTPTS,afade=t=out:d=6:curve=tri[tail];"
          f"[main][tail]amix=inputs=2:normalize=0:duration=first[fixed]",
          "-map", "[fixed]", "-c:a", "pcm_s16le", out_wav])
     os.remove(out_wav + ".raw.wav")
