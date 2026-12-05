@@ -1,0 +1,73 @@
+name: Trial Reels hook test
+
+# Strategy 28. Every other day: 3 versions of one reel (only the hook differs) post as
+# Trial Reels, which only non-followers see. 2 days later the version with the most
+# views (then longest watch time) posts as a normal Reel, and its hook style is
+# remembered in state/trials.json so the script writer leans toward what wins.
+# Scheduled runs only happen when the repo variable TRIAL_REELS is "true".
+
+on:
+  schedule:
+    - cron: "37 21 * * *"   # 3:37 PM Central, between the midday and evening posts
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry-run = only make the 3 videos, check = upload as Trial Reels but don't publish, post = really run it"
+        type: choice
+        options: [dry-run, check, post]
+        default: dry-run
+
+permissions:
+  contents: write   # to save state/trials.json
+
+concurrency:
+  group: trial-reels
+  cancel-in-progress: false
+
+jobs:
+  trial:
+    if: github.event_name == 'workflow_dispatch' || vars.TRIAL_REELS == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-inter
+      - run: pip install -r requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/kokoro
+          key: kokoro-v1.0
+      - name: Judge the last test, start a new one
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          KEYWORD_CTA: ${{ vars.AUTO_DM }}
+          TZ: America/Chicago
+          MODE: ${{ inputs.mode }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "schedule" ]; then MODE=post; fi
+          python trial_reels.py --mode "$MODE"
+      - name: Save test results
+        if: always()
+        run: |
+          git config user.name "scroll-club-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          [ -f state/trials.json ] || exit 0
+          git add state/trials.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Trial Reels: update hook test results"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trial-${{ github.run_number }}
+          if-no-files-found: ignore
+          path: output/
+          retention-days: 7
