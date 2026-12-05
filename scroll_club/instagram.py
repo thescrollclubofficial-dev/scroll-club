@@ -7,6 +7,7 @@ Needs two secrets:
 The video is uploaded straight from this computer (resumable upload), so no
 web hosting is needed.
 """
+import json
 import os
 import time
 
@@ -36,11 +37,15 @@ def _check(r):
     return r.json()
 
 
-def _prepare_reel(API, uid, tok, video_path, caption, share_to_feed):
-    """Steps 1-3: create the container, upload the video, wait until processed."""
-    c = _check(requests.post(f"{API}/{VERSION}/{uid}/media", data={
-        "media_type": "REELS", "upload_type": "resumable", "caption": caption,
-        "share_to_feed": "true" if share_to_feed else "false", "access_token": tok}))
+def _prepare_reel(API, uid, tok, video_path, caption, share_to_feed, trial=False):
+    """Steps 1-3: create the container, upload the video, wait until processed.
+    trial=True makes it a Trial Reel: shown to non-followers only, and Instagram
+    never shares it to followers by itself (graduation_strategy MANUAL)."""
+    fields = {"media_type": "REELS", "upload_type": "resumable", "caption": caption,
+              "share_to_feed": "true" if share_to_feed else "false", "access_token": tok}
+    if trial:
+        fields["trial_params"] = json.dumps({"graduation_strategy": "MANUAL"})
+    c = _check(requests.post(f"{API}/{VERSION}/{uid}/media", data=fields))
     cid = c["id"]
     upload_uri = c.get("uri") or f"https://rupload.facebook.com/ig-api-upload/{VERSION}/{cid}"
     size = os.path.getsize(video_path)
@@ -58,7 +63,9 @@ def _prepare_reel(API, uid, tok, video_path, caption, share_to_feed):
     raise RuntimeError("Timed out waiting for Instagram to process the video")
 
 
-def post_reel(video_path, caption, share_to_feed=True, attempts=3):
+def post_reel(video_path, caption, share_to_feed=True, attempts=3, trial=False, publish=True):
+    """publish=False uploads and checks everything but stops before anything goes
+    public (used to test Trial Reels); it returns the unpublished container id."""
     uid, tok = _env()
     API = _host(tok)
     # Instagram sometimes fails an upload with "ProcessingFailedError" for no
@@ -66,13 +73,16 @@ def post_reel(video_path, caption, share_to_feed=True, attempts=3):
     # upload with a fresh container is safe and can't create a duplicate post.
     for n in range(1, attempts + 1):
         try:
-            cid = _prepare_reel(API, uid, tok, video_path, caption, share_to_feed)
+            cid = _prepare_reel(API, uid, tok, video_path, caption, share_to_feed, trial)
             break
         except (RuntimeError, requests.RequestException) as e:
             if n == attempts:
                 raise
             print(f"[instagram] upload attempt {n} failed ({e}); retrying in 60s")
             time.sleep(60)
+    if not publish:
+        print(f"[instagram] container {cid} ready (trial={trial}); NOT published")
+        return cid
     # 4) publish (only once, so a retry never double-posts)
     p = _check(requests.post(f"{API}/{VERSION}/{uid}/media_publish",
                              data={"creation_id": cid, "access_token": tok}))
