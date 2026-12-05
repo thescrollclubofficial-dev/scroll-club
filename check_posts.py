@@ -9,6 +9,10 @@ schedule:
          sketch image, Tue + Fri from 8 Dec (+ Story)
   7 PM   topic Reel           (+ Story + YouTube Short)
 
+Each slot is started by GitHub's own schedule and by the outside timer
+(cron-job.org, 8 AM / 12 PM / 4 PM / 7 PM); the second one skips, so skipped
+runs are normal and not reported.
+
 Sources: Instagram API (posts + live Stories), the YouTube channel's public
 feed, and today's GitHub Actions runs (errors and warnings in their logs).
 It only reads: it never re-posts anything.
@@ -158,7 +162,10 @@ def gh_runs(day):
                     "time": to_ct(run["created_at"]), "notes": []}
             try:
                 for job in gh(f"actions/runs/{run['id']}/jobs").json().get("jobs", []):
-                    log = output_only(gh(f"actions/jobs/{job['id']}/logs").text)
+                    raw = gh(f"actions/jobs/{job['id']}/logs").text
+                    if re.search(r"^\S*\s+TIMER: true\s*$", raw, re.M):
+                        item["timer"] = True  # started by the outside timer (cron-job.org)
+                    log = output_only(raw)
                     for pat, msg in LOG_PATTERNS:
                         for m in re.finditer(pat, log):
                             g = m.group(1) if m.groups() else ""
@@ -284,15 +291,20 @@ def check(day, now):
     except Exception as e:
         runs, lines = None, lines + [f"GitHub runs: couldn't read ({str(e)[:120]})."]
     if runs is not None:
+        # a run that skipped because its slot was already posted or it started late is normal
+        # now that GitHub's schedule and the outside timer both start each slot
+        for r in runs:
+            r["notes"] = [n for n in r["notes"] if "too late, so it skipped" not in n]
         bad = [r for r in runs if r["conclusion"] == "failure" or r["notes"]]
         sched = [r for r in runs if r["event"] == "schedule"]
-        lines.append(f"\nGitHub runs today: {len(runs)} ({len(sched)} started by GitHub's timer, "
-                     f"{len(runs) - len(sched)} by hand or the outside timer).")
+        timer = [r for r in runs if r.get("timer")]
+        lines.append(f"\nGitHub runs today: {len(runs)} ({len(sched)} started by GitHub's schedule, "
+                     f"{len(timer)} by the outside timer, {len(runs) - len(sched) - len(timer)} by hand).")
         for r in bad:
             head = "failed" if r["conclusion"] == "failure" else "warnings"
             lines.append(f"- [{r['name']} #{r['n']}]({r['url']}) {hm(r['time'])}, {head}: "
                          + ("; ".join(r["notes"]) or "see log"))
-            if r["conclusion"] == "failure" and r["event"] == "schedule":
+            if r["conclusion"] == "failure" and (r["event"] == "schedule" or r.get("timer")):
                 problems.append(f"{r['name']} #{r['n']} failed")
 
     status = "✅ All posted" if not problems else f"❌ {len(problems)} problem(s)"
