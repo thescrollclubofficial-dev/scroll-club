@@ -344,7 +344,8 @@ def post_issue(day, body, event):
             "body": "Every evening the post check adds a comment here: what went out, what's late "
                     "or missing. Keep this issue open."}).json()
     num = issue["number"]
-    stamp = f"<!-- post-check {day.isoformat()} -->"
+    # Manual test runs don't stop the evening report: only scheduled reports count for the backup.
+    stamp = f"<!-- post-check {day.isoformat()} {'auto' if event == 'schedule' else 'manual'} -->"
     if event == "schedule":  # the backup timer doesn't repeat a day already reported
         comments = requests.get(f"{api}/issues/{num}/comments", headers=H, timeout=60,
                                 params={"per_page": 100, "since": (dt.datetime.now(UTC) - dt.timedelta(days=2)).isoformat()}).json()
