@@ -136,16 +136,18 @@ def wrap_video(video_path, clip_path, credit=""):
     return True
 
 
-def apply(video_path, day=None):
+def apply(video_path, day=None, salt=0):
     """Add the hook clip on hook days. Never raises: the plain video is the fallback.
-    Returns the footage credit line ('' when nothing was added)."""
+    Returns the footage credit line ('' when nothing was added).
+    make_video only uses it on the day's plain list reel (one reel a day at most),
+    so the grid doesn't fill up with the same opening clip; salt varies the clip."""
     day = day or dt.date.today()
     if not is_hook_day(day):
         return ""
     try:
         from .ambient import find_footage
-        rnd = random.Random(day.toordinal())
-        query = CLIPS[day.toordinal() // 2 % len(CLIPS)]
+        rnd = random.Random(day.toordinal() * 7 + salt)
+        query = CLIPS[(day.toordinal() // 2 + salt * 5) % len(CLIPS)]
         clip, credit = find_footage(query, rnd)
         if not clip:
             print("[anticipation] no footage (needs PIXABAY_API_KEY or PEXELS_API_KEY): skipped")
