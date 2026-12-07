@@ -1,0 +1,52 @@
+name: Fetch Audio Library music
+
+# Claude starts this from YouTube Studio with fresh download links (they expire after ~10 minutes).
+# It downloads the YouTube Audio Library tracks and keeps them in the "music-v1" release,
+# where the cozy 10-hour videos workflow picks them up.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tracks:
+        description: "JSON list of [scene, trackId, downloadUrl] (filled in by Claude)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TRACKS: ${{ inputs.tracks }}
+    steps:
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Download tracks
+        run: |
+          mkdir -p music_lib
+          python3 - <<'PY'
+          import json, os, subprocess, sys
+          tracks = json.loads(os.environ["TRACKS"])
+          ok = bad = 0
+          for scene, tid, url in tracks:
+              out = f"music_lib/{scene}-{tid}.mp3"
+              r = subprocess.run(["curl", "-sSfL", "--retry", "3", "-o", out, url])
+              if r.returncode == 0:
+                  p = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration:format=bit_rate",
+                                      "-of", "csv=p=0", out], capture_output=True, text=True)
+                  if p.returncode == 0 and p.stdout.strip():
+                      print(f"ok   {out}  {p.stdout.strip()}"); ok += 1; continue
+              print(f"FAIL {scene} {tid}"); bad += 1
+              if os.path.exists(out): os.remove(out)
+          print(f"{ok} downloaded, {bad} failed")
+          if ok == 0: sys.exit(1)
+          PY
+      - name: Save to the music-v1 release
+        run: |
+          gh release view music-v1 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create music-v1 -R "$GITHUB_REPOSITORY" --title "Audio Library music" \
+              --notes "YouTube Audio Library tracks (standard license, no attribution needed) for the cozy 10-hour videos."
+          gh release upload music-v1 music_lib/*.mp3 -R "$GITHUB_REPOSITORY" --clobber
+          gh release view music-v1 -R "$GITHUB_REPOSITORY" --json assets --jq '.assets | length'
