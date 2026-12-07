@@ -58,6 +58,7 @@ jobs:
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           YT_PRIVACY: ${{ vars.YT_PRIVACY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}  # backup footage source (trend reels use footage)
           TZ: America/Chicago
           EVENT: ${{ github.event_name }}
           MANUAL_POST: ${{ inputs.post }}
