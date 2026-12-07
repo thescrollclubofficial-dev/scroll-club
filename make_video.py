@@ -130,8 +130,12 @@ def main():
     else:
         script = writer.pillar_script(pillar)
 
+    # strategy 26's "wait for it" clip goes on the plain list reel only (max one a day):
+    # on every reel it made the whole grid open with the same clip
+    plain = pillar in ROTATION and not args.script
     if "segments" in script:
-        video = render_script(script, pillar)
+        video = render_script(script, pillar, hook=plain,
+                              salt=["morning", "midday", "evening"].index(args.slot))
 
     publish(video, script["caption"], topic_of(pillar), args)
 
@@ -148,18 +152,22 @@ def main():
             print(f"::warning::Extra parable Reel failed: {e}")
 
 
-def render_script(script, pillar):
+HOOKED = set()  # videos that open with the hook clip (their cover skips it)
+
+
+def render_script(script, pillar, hook=False, salt=0):
     """Render a segments script; adds footage credits + the hook clip. Returns the video path."""
     stem = f"{dt.date.today().isoformat()}-{script.get('title', 'video')}"
     video = render.render(script, os.path.join(OUT, stem + ".mp4"))
     credits = []
     if script.get("footage_credit"):
         credits.append(script["footage_credit"])
-    if pillar != "news":  # strategy 26: "wait for it" clip first, its payoff at the end
+    if hook and pillar != "news":  # strategy 26: "wait for it" clip first, its payoff at the end
         from scroll_club import anticipation
-        hook = anticipation.apply(video)
-        if hook:
-            credits.append(f"Hook clip: {hook}")
+        clip = anticipation.apply(video, salt=salt)
+        if clip:
+            HOOKED.add(video)
+            credits.append(f"Hook clip: {clip}")
     if credits:  # credit the stock footage, just above the hashtags
         head, _, tags = script["caption"].rpartition("\n\n")
         script["caption"] = "\n\n".join([head, "\n".join(credits), tags]) if head else \
@@ -175,7 +183,9 @@ def render_script(script, pillar):
 def publish(video, caption, pillar, args):
     if args.post:
         from scroll_club import instagram
-        instagram.post_reel(video, caption)
+        from scroll_club import anticipation
+        cover = int((anticipation.TEASE + 0.8) * 1000) if video in HOOKED else None
+        instagram.post_reel(video, caption, thumb_offset=cover)
         if instagram.story_on():  # also share it to the Story (repo variable AUTO_STORY)
             try:
                 instagram.post_story_video(video)
