@@ -57,6 +57,10 @@ def expected(day):
     if sketch:
         slots.append(("4 PM sketch image", 16, "IMAGE", 1, True, False))
     slots.append(("7 PM Reel", 19, "REEL", 1, True, True))
+    # Strategy 29 (trends.yml): a trending-topic Reel at 9:07 AM and 9:07 PM when TREND_REELS=true
+    if os.environ.get("TREND_REELS", "").strip().lower() == "true":
+        slots.insert(1, ("9 AM trend Reel", 9, "REEL", 1, True, True))
+        slots.append(("9 PM trend Reel", 21, "REEL", 1, True, True))
     return slots
 
 
