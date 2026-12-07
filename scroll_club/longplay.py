@@ -53,7 +53,16 @@ def duration(path):
     return float(probe(path)["format"]["duration"])
 
 
+MUSIC_DIR = os.environ.get("MUSIC_DIR", "music_lib")
+
+
 def download(url, path, tries=4):
+    if url.startswith("lib:"):  # a YouTube Audio Library track kept in the music-v1 release
+        src = os.path.join(MUSIC_DIR, url[4:])
+        if not os.path.exists(src):
+            raise RuntimeError(f"missing {src} (run the 'Fetch Audio Library music' workflow)")
+        shutil.copyfile(src, path)
+        return path
     for i in range(tries):
         try:
             with requests.get(url, stream=True, timeout=120, headers=UA) as r:
@@ -313,7 +322,7 @@ def build(name, hours, out_dir, preview=False):
     thumb = thumbnail(frame, sc, os.path.join(out_dir, stem + "-thumb.jpg"))
 
     desc = sc["description"].strip() + "\n\n" + "\n".join([
-        "🎵 Music (Pixabay, royalty-free):", *[f"• {c}" for c in music_credits], "",
+        sc.get("music_heading", "🎵 Music:"), *[f"• {c}" for c in music_credits], "",
         "🎥 Footage (Pixabay): " + ", ".join(film_credits), "",
         "Made by The Scroll Club. Subscribe for more calm in your feed.",
         "Instagram: @thescrollclub.official", "", " ".join(sc.get("hashtags", []))])
