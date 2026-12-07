@@ -25,6 +25,10 @@ API = "https://www.googleapis.com/youtube/v3"
 GOOGLE_TRENDS = "https://trends.google.com/trending/rss?geo={geo}"
 STATE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "state", "trends.json")
 TOPICS = ["surprising facts", "AI and tech tips", "money and life hacks", "motivation", "news"]
+# backup stock-footage searches when the trend's own words find no clip
+SCENES = {"surprising facts": "nature aerial", "AI and tech tips": "technology screen",
+          "money and life hacks": "money city", "motivation": "sunrise running",
+          "news": "city night"}
 REGION = os.environ.get("TREND_REGION", "US")
 
 
@@ -149,6 +153,7 @@ Then write a 10-15 second reel about it.
 Return ONLY JSON:
 {{"trend": "the trend in 2-5 words",
   "why": "one line: which item(s) above it comes from",
+  "footage": "2-3 plain words to search stock video for the background: something filmable, never a brand, logo or person (e.g. stock market screen, rainy city street)",
   "topic": one of {topics},
   "hook": "on-screen + spoken hook, max 8 words, makes clear it's what everyone's talking about",
   "beats": [{{"headline": "on-screen text, max 7 words", "voice": "spoken sentence"}}, ... 2-3 beats],
@@ -210,7 +215,8 @@ def script(items=None):
     # stock footage about the trend behind the text, so trend reels don't look like
     # the plain dark list reels (falls back to the normal background without a key)
     return {"segments": segments, "caption": caption, "title": "trend", "trend_topic": topic,
-            "footage": data.get("trend") or topic}
+            "footage": [q for q in (data.get("footage"), data.get("trend"), SCENES.get(topic))
+                        if q]}
 
 
 if __name__ == "__main__":  # python -m scroll_club.trends  -> just print what's trending
