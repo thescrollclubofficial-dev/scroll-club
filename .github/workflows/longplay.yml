@@ -69,6 +69,13 @@ jobs:
           cache: pip
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-inter
       - run: pip install requests pillow numpy
+      - name: Get the Audio Library music (music-v1 release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p music_lib
+          gh release download music-v1 -R "$GITHUB_REPOSITORY" -D music_lib -p '*.mp3' --clobber
+          ls music_lib | wc -l
       - name: Make the video
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
