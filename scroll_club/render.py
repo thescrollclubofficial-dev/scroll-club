@@ -290,13 +290,15 @@ def footage_for(script):
     q = script.get("footage")
     if not q:
         return None, ""
-    try:
-        from .ambient import find_footage
-        clip, credit = find_footage(q, random.Random(q))
-        if clip:
-            return Footage(clip), credit
-    except Exception as e:
-        print(f"[render] footage skipped: {e}")
+    for query in ([q] if isinstance(q, str) else q):  # a list = try each search in turn
+        try:
+            from .ambient import find_footage
+            clip, credit = find_footage(query, random.Random(query))
+            if clip:
+                return Footage(clip), credit
+            print(f"[render] no footage found for {query!r}")
+        except Exception as e:
+            print(f"[render] footage skipped: {e}")
     return None, ""
 
 
