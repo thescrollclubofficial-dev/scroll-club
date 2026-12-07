@@ -207,7 +207,10 @@ def script(items=None):
     caption = caption.rstrip() + " #trending" + (" " + extra if extra else "")
     _remember({"trend": data.get("trend", data["hook"]), "topic": topic,
                "date": dt.date.today().isoformat(), "why": data.get("why", "")})
-    return {"segments": segments, "caption": caption, "title": "trend", "trend_topic": topic}
+    # stock footage about the trend behind the text, so trend reels don't look like
+    # the plain dark list reels (falls back to the normal background without a key)
+    return {"segments": segments, "caption": caption, "title": "trend", "trend_topic": topic,
+            "footage": data.get("trend") or topic}
 
 
 if __name__ == "__main__":  # python -m scroll_club.trends  -> just print what's trending
