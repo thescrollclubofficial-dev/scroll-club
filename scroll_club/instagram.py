@@ -37,12 +37,14 @@ def _check(r):
     return r.json()
 
 
-def _prepare_reel(API, uid, tok, video_path, caption, share_to_feed, trial=False):
+def _prepare_reel(API, uid, tok, video_path, caption, share_to_feed, trial=False, thumb_offset=None):
     """Steps 1-3: create the container, upload the video, wait until processed.
     trial=True makes it a Trial Reel: shown to non-followers only, and Instagram
     never shares it to followers by itself (graduation_strategy MANUAL)."""
     fields = {"media_type": "REELS", "upload_type": "resumable", "caption": caption,
               "share_to_feed": "true" if share_to_feed else "false", "access_token": tok}
+    if thumb_offset:  # cover frame in ms (skips the "wait for it" clip so covers differ)
+        fields["thumb_offset"] = str(int(thumb_offset))
     if trial:
         fields["trial_params"] = json.dumps({"graduation_strategy": "MANUAL"})
     c = _check(requests.post(f"{API}/{VERSION}/{uid}/media", data=fields))
@@ -63,7 +65,8 @@ def _prepare_reel(API, uid, tok, video_path, caption, share_to_feed, trial=False
     raise RuntimeError("Timed out waiting for Instagram to process the video")
 
 
-def post_reel(video_path, caption, share_to_feed=True, attempts=3, trial=False, publish=True):
+def post_reel(video_path, caption, share_to_feed=True, attempts=3, trial=False, publish=True,
+              thumb_offset=None):
     """publish=False uploads and checks everything but stops before anything goes
     public (used to test Trial Reels); it returns the unpublished container id."""
     uid, tok = _env()
@@ -73,7 +76,7 @@ def post_reel(video_path, caption, share_to_feed=True, attempts=3, trial=False, 
     # upload with a fresh container is safe and can't create a duplicate post.
     for n in range(1, attempts + 1):
         try:
-            cid = _prepare_reel(API, uid, tok, video_path, caption, share_to_feed, trial)
+            cid = _prepare_reel(API, uid, tok, video_path, caption, share_to_feed, trial, thumb_offset)
             break
         except (RuntimeError, requests.RequestException) as e:
             if n == attempts:
