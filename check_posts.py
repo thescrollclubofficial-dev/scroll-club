@@ -183,15 +183,25 @@ def gh_runs(day):
 
 # ------------------------------------------------------------------ compare
 def assign(items, slots, kind):
-    """Give each post (sorted by time) to the latest slot that had started and still needs one."""
-    need = {i: s[3] for i, s in enumerate(slots) if s[2] == kind}
-    got = {i: [] for i in need}
-    extra = []
+    """Each post fills the slot whose window it falls in (from 30 min before that slot to 30 min
+    before the next one). Leftovers (early/extra posts) fill a still-empty earlier slot, e.g. a
+    late manual post; anything else is an extra."""
+    order = sorted((i for i, s in enumerate(slots) if s[2] == kind), key=lambda i: slots[i][1])
+    got = {i: [] for i in order}
+    left = []
     for it in sorted(items, key=lambda x: x["time"]):
-        open_ = [i for i in need if len(got[i]) < need[i]]
-        started = [i for i in open_ if slots[i][1] <= it["time"].hour] or open_[:1]
-        if started:
-            got[started[-1]].append(it)
+        mins = it["time"].hour * 60 + it["time"].minute
+        home = [i for n, i in enumerate(order) if slots[i][1] * 60 - 30 <= mins and
+                (n + 1 == len(order) or mins < slots[order[n + 1]][1] * 60 - 30)]
+        if home and len(got[home[0]]) < slots[home[0]][3]:
+            got[home[0]].append(it)
+        else:
+            left.append(it)
+    extra = []
+    for it in left:
+        empty = [i for i in order if len(got[i]) < slots[i][3] and slots[i][1] <= it["time"].hour]
+        if empty:
+            got[empty[-1]].append(it)
         else:
             extra.append(it)
     return got, extra
@@ -255,7 +265,8 @@ def check(day, now):
                 mark = "✅"
             lines.append(f"- {mark} **{label}** posted {hm(p['time'])}: [{p['caption'] or 'post'}]({p['link']})")
         if yt and yt_on and len(have):
-            ys = yt_got.get(i, [])
+            # the Short is uploaded right after the Reel; long videos (10-hour loops) never match
+            ys = [v for v in yts if any(-300 <= (v["time"] - p["time"]).total_seconds() <= 2700 for p in have)]
             if yt_err:
                 pass
             elif len(ys) < len(have):
