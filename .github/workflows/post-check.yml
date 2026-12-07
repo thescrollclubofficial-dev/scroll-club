@@ -5,8 +5,8 @@ name: Daily post check
 # check" (GitHub emails you) and the run turns red if something is missing.
 on:
   schedule:
-    - cron: "37 3 * * *"   # 9:37 PM Central (UTC-6)
-    - cron: "12 5 * * *"   # 11:12 PM Central, backup in case GitHub skips the first
+    - cron: "37 4 * * *"   # 10:37 PM Central (UTC-6), after the 9:07 PM trend Reel
+    - cron: "52 5 * * *"   # 11:52 PM Central, backup in case GitHub skips the first
   workflow_dispatch:
     inputs:
       date:
@@ -35,6 +35,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           AUTO_STORY: ${{ vars.AUTO_STORY }}
           YT_POST: ${{ vars.YT_POST }}
+          TREND_REELS: ${{ vars.TREND_REELS }}  # 9 AM / 9 PM trend Reels (trends.yml)
           DAY: ${{ inputs.date }}
         run: |
           if [ -n "$DAY" ]; then python check_posts.py --date "$DAY"; else python check_posts.py; fi
