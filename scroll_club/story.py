@@ -100,11 +100,13 @@ def script(day_ordinal=None):
     return true_story(day_ordinal)
 
 
-def true_story(day_ordinal=None):
+def true_story(day_ordinal=None, n=None):
     from . import growth
     day = day_ordinal or dt.date.today().toordinal()
     # true stories post Tuesdays and Sundays: a new one each time (ordinal % 7 == 0 is a Sunday)
     idx = 2 * (day // 7) + (1 if day % 7 == 0 else 0)
+    if n is not None:  # n-th time in make_video.CYCLE: a new story each time
+        idx = n
     bucket, hook, beats, (pay_h, pay_v), detail = STORIES[idx % len(STORIES)]
     label = "TRUE STORY"
     segs = [{"kind": "hook", "voice": hook, "headline": hook.upper(),
@@ -126,7 +128,7 @@ def true_story(day_ordinal=None):
 # is the lesson, then a question people answer with their own story.
 # These are traditional stories, retold in our own words. Stock footage (search
 # words in the last field) plays behind them when a Pixabay/Pexels key is set.
-# They post as an EXTRA Reel after the midday Reel about 1 day in 4 (make_video.py),
+# Since Dec 10 they are one of the formats in make_video.CYCLE (was: an extra Reel),
 # so they never take a true story's place.
 # (hook, [(headline, line) x3], (lesson headline, lesson line), question, footage search)
 PARABLES = [
@@ -198,10 +200,10 @@ def is_parable_day(day_ordinal):
     return day_ordinal >= PARABLE_START.toordinal() and day_ordinal % 4 == 2
 
 
-def parable_script(day_ordinal=None):
+def parable_script(day_ordinal=None, n=None):
     from . import growth
     day = day_ordinal or dt.date.today().toordinal()
-    n = max(1, (day - PARABLE_START.toordinal()) // 4 + 1)
+    n = max(1, (day - PARABLE_START.toordinal()) // 4 + 1) if n is None else n + 1
     hook, beats, (pay_h, pay_v), question, query = PARABLES[(n - 1) % len(PARABLES)]
     label = "LIFE LESSON"
     segs = [{"kind": "hook", "voice": hook, "headline": hook.upper(),
