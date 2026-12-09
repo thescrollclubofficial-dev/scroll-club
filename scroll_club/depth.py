@@ -77,9 +77,10 @@ def is_depth_day(day_ordinal):
     return (day_ordinal // 2) % 3 == 2
 
 
-def today_scale(day=None):
+def today_scale(day=None, n=None):
     day = day or dt.date.today()
-    return SCALES[(day.toordinal() // 6) % len(SCALES)]
+    k = (day.toordinal() // 6) if n is None else n  # n-th time in make_video.CYCLE
+    return SCALES[k % len(SCALES)]
 
 
 def _w(m):
@@ -207,10 +208,10 @@ def segments(sc):
     return segs
 
 
-def make(out_path, day=None):
+def make(out_path, day=None, n=None):
     """Render today's scale reel. Returns (video path, caption)."""
     from . import growth
-    sc = today_scale(day)
+    sc = today_scale(day, n)
     segs = segments(sc)
     audios = [voice.speak(s["voice"]) for s in segs]
     durs = [len(a) / voice.SR for a in audios]
