@@ -184,21 +184,21 @@ def series_number(day=None):
     return max(1, (day - LAUNCH).days // 2 + 1)
 
 
-def pillar_script(pillar, recent=""):
+def pillar_script(pillar, recent="", n=None):
     import random
     from . import versus
-    # Special formats are chosen by name (make_video.WEEK plans the week), so a plain
+    # Special formats are chosen by name (make_video.CYCLE rotates them), so a plain
     # topic always gets the plain list reel and two slots never share a look.
     if pillar in ("paid vs free", "versus"):
-        return versus.script()
+        return versus.script(n=n)
     from . import story
     if pillar in ("parable", "life lesson"):
-        return story.parable_script()
+        return story.parable_script(n=n)
     if pillar in ("story", "true story"):
-        return story.true_story()
+        return story.true_story(n=n)
     from . import fakefact
     if pillar == "fake fact":
-        return fakefact.script()
+        return fakefact.script(n=n)
     angles = ANGLES.get(pillar)
     if angles:
         rnd = random.Random(dt.date.today().toordinal() * 31 + len(pillar))
