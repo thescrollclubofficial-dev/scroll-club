@@ -20,6 +20,22 @@ ACCENT = (255, 214, 10)
 WHITE = (255, 255, 255)
 MUTED = (154, 163, 181)
 INK = (10, 13, 24)
+# Each reel format gets its own colours (script["theme"], set in make_video.py), so the
+# grid stops looking like one template: (background top, background bottom, accent).
+THEMES = {
+    "classic":    ((10, 13, 24), (22, 28, 48), (255, 214, 10)),   # news + plain list reels
+    "true story": ((26, 12, 6), (60, 30, 12), (255, 150, 50)),    # warm amber
+    "parable":    ((8, 22, 14), (16, 48, 30), (130, 235, 150)),   # forest green
+    "fake fact":  ((22, 8, 38), (56, 18, 84), (255, 95, 180)),    # purple + pink
+    "paid vs free": ((4, 24, 26), (8, 54, 58), (70, 235, 210)),   # teal + mint
+    "trend":      ((20, 6, 8), (52, 10, 18), (255, 72, 72)),      # black + red
+}
+
+
+def use_theme(name):
+    """Switch colours for the next render (unknown name = classic)."""
+    global BG_TOP, BG_BOTTOM, ACCENT
+    BG_TOP, BG_BOTTOM, ACCENT = THEMES.get(name or "classic", THEMES["classic"])
 HANDLE = os.environ.get("SCROLL_CLUB_HANDLE", "@thescrollclub.official")
 # Strategy 23 (Mathis / Bolt Motivation): a strong, always-the-same look works like a
 # thumbnail in the feed: glowing captions + a fixed watermark, plus a small pop-up
@@ -139,10 +155,11 @@ def draw_captions(d, words, t, y=1240):
     return glow
 
 
-def add_glow(base, glow, color=ACCENT, radius=16, strength=2):
+def add_glow(base, glow, color=None, radius=16, strength=2):
     """Soft neon glow behind the highlighted caption word (drawn under the text)."""
     if not glow:
         return base
+    color = color or ACCENT  # the current theme's accent
     x, y, text, fnt = glow
     layer = Image.new("RGBA", base.size, (0, 0, 0, 0))
     ImageDraw.Draw(layer).text((x, y), text, font=fnt, fill=color + (255,), stroke_width=10,
@@ -313,6 +330,7 @@ def _write_wav(path, audio):
 
 def render(script, out_path):
     segs = script["segments"]
+    use_theme(script.get("theme"))
     audios = []
     for s in segs:
         print(f"[voice] {s['voice']}")
