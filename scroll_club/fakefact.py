@@ -32,10 +32,11 @@ def is_fake_day(day_ordinal):
     return (day_ordinal // 2) % 3 == 1
 
 
-def script(day_ordinal=None):
+def script(day_ordinal=None, n=None):
     from . import growth
     day = day_ordinal or dt.date.today().toordinal()
-    facts, fake, why = ROUNDS[(day // 6) % len(ROUNDS)]
+    k = (day // 6) if n is None else n  # n-th time in make_video.CYCLE
+    facts, fake, why = ROUNDS[k % len(ROUNDS)]
     label = "SURPRISING FACTS"
     hook = "One of these facts is fake."
     segs = [{"kind": "hook", "voice": hook + " Can you spot it?", "headline": "ONE OF THESE IS FAKE",
