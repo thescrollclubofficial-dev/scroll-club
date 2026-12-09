@@ -9,7 +9,7 @@ Examples:
   python make_video.py --pillar "aesthetic clips"  # calm stock-footage loop + quote
   python make_video.py --pillar depth       # "what if you dug straight down?" scale reel
   python make_video.py --pillar parable     # old story + life lesson over stock footage
-                                            # (one of the 8 formats in CYCLE below)
+                                            # (one of the 7 formats in CYCLE below)
   python make_video.py --pillar sketch      # the pen draws today's visual metaphor (7.5 s)
   python make_video.py --pillar trend       # our own reel about what's viral right now (strategy 29)
 """
@@ -30,14 +30,15 @@ VIDEO_ROTATION = ROTATION + ["aesthetic clips"]
 
 
 # Format cycle (Dec 9, user: "use all the strategies, not the same video every time").
-# The two daily topic slots walk through EVERY reel format in turn: 9 steps (the plain
-# list reel twice, never back to back), an odd number so each format swaps between
-# midday and evening, comes back every 4-5 days, and two slots never share a look.
-# Slot index i = 2 * days since CYCLE_START + (0 midday, 1 evening); format = CYCLE[i % 9];
-# n = i // 9 = how many times that format came up before, so each format picks NEW
+# The two daily topic slots walk through the reel formats in turn: 7 steps, an odd number
+# so each format swaps between midday and evening, comes back every 3-4 days, and two
+# slots never share a look. "Spot the fake" (fakefact.py) is OUT: user asked Dec 9
+# "don't upload fake related posts".
+# Slot index i = 2 * days since CYCLE_START + (0 midday, 1 evening); format = CYCLE[i % 7];
+# n = i // 7 = how many times that format came up before, so each format picks NEW
 # content every time (OFFSET continues from what already posted).
-CYCLE = ["plain", "fake fact", "true story", "aesthetic clips", "paid vs free",
-         "plain", "sketch", "depth", "parable"]
+CYCLE = ["plain", "true story", "aesthetic clips", "paid vs free",
+         "sketch", "depth", "parable"]
 CYCLE_START = dt.date(2026, 12, 9)
 OFFSET = {"true story": 8, "paid vs free": 1, "fake fact": 1, "parable": 1}
 # colours per format (scroll_club/render.py THEMES): the grid no longer looks like one template
