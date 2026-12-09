@@ -43,13 +43,15 @@ ISSUE_TITLE = "Daily post check"
 OWNER = REPO.split("/")[0]
 ON_TIME_MIN = 60          # later than this after the slot's time counts as late
 PARABLE_START = dt.date(2026, 12, 6)   # scroll_club/story.py
+CYCLE_START = dt.date(2026, 12, 9)     # make_video.CYCLE: parables became a normal slot format
+TREND_ONCE = dt.date(2026, 12, 10)     # trends.yml: only the 9:07 PM trend Reel from this day
 SKETCH_START = dt.date(2026, 12, 8)    # scroll_club/sketch.py
 
 
 # ------------------------------------------------------------------ the plan
 def expected(day):
     """Slots for one day: (label, hour, kind, how many, story?, youtube?)."""
-    parable = day >= PARABLE_START and day.toordinal() % 4 == 2
+    parable = PARABLE_START <= day < CYCLE_START and day.toordinal() % 4 == 2
     sketch = day >= SKETCH_START and day.weekday() in (1, 4)
     slots = [("8 AM news Reel", 8, "REEL", 1, True, True),
              ("12 PM Reel" + (" + parable Reel" if parable else ""), 12, "REEL", 2 if parable else 1, True, True),
@@ -59,7 +61,8 @@ def expected(day):
     slots.append(("7 PM Reel", 19, "REEL", 1, True, True))
     # Strategy 29 (trends.yml): a trending-topic Reel at 9:07 AM and 9:07 PM when TREND_REELS=true
     if os.environ.get("TREND_REELS", "").strip().lower() == "true":
-        slots.insert(1, ("9 AM trend Reel", 9, "REEL", 1, True, True))
+        if day < TREND_ONCE:
+            slots.insert(1, ("9 AM trend Reel", 9, "REEL", 1, True, True))
         slots.append(("9 PM trend Reel", 21, "REEL", 1, True, True))
     return slots
 
