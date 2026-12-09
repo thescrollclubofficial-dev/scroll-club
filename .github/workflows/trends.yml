@@ -1,6 +1,7 @@
 name: Trending remake reel
 
-# Strategy 29. Every 12 hours: read what's going viral (YouTube Shorts + Google Trends),
+# Strategy 29. Once a day (9:07 PM Central; the 9 AM run was dropped Dec 9 so the
+# grid isn't half trend reels): read what's going viral (YouTube Shorts + Google Trends),
 # let Claude pick one safe trend that fits the page, and make OUR OWN reel about it
 # (never the other video itself). Posts to Instagram (+ Story) and YouTube Shorts.
 # Scheduled runs only happen when the repo variable TREND_REELS is "true".
@@ -8,7 +9,6 @@ name: Trending remake reel
 
 on:
   schedule:
-    - cron: "7 15 * * *"    # 9:07 AM Central (Instagram morning peak)
     - cron: "7 3 * * *"     # 9:07 PM Central (YouTube + Instagram evening peak)
   workflow_dispatch:
     inputs:
