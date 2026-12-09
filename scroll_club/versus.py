@@ -35,12 +35,14 @@ def is_versus_day(day_ordinal):
     return (day_ordinal // 2) % 3 == 0
 
 
-def script(day_ordinal=None):
+def script(day_ordinal=None, n=None):
     from . import growth
     day = day_ordinal or dt.date.today().toordinal()
     n_sets = len(PAIRS) // PER_VIDEO
     # posts Wednesdays and Fridays: a new set each time (ordinal % 7: 3 = Wed, 5 = Fri)
     k = (2 * (day // 7) + (1 if day % 7 == 5 else 0)) % n_sets
+    if n is not None:  # n-th time in make_video.CYCLE: a new set each time
+        k = n % n_sets
     picks = PAIRS[k * PER_VIDEO:(k + 1) * PER_VIDEO]
     hook = HOOKS[k % len(HOOKS)]
     label = "PAID VS FREE"
