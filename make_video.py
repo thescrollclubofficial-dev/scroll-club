@@ -9,7 +9,7 @@ Examples:
   python make_video.py --pillar "aesthetic clips"  # calm stock-footage loop + quote
   python make_video.py --pillar depth       # "what if you dug straight down?" scale reel
   python make_video.py --pillar parable     # old story + life lesson over stock footage
-                                            # (also posted as an extra Reel after midday, 1 day in 4)
+                                            # (one of the 8 formats in CYCLE below)
   python make_video.py --pillar sketch      # the pen draws today's visual metaphor (7.5 s)
   python make_video.py --pillar trend       # our own reel about what's viral right now (strategy 29)
 """
@@ -22,26 +22,27 @@ from scroll_club import news, render, writer
 
 # Three posts a day:
 #   morning -> The Scroll Club Briefing (news), every day
-#   midday / evening -> a weekly format plan (WEEK below), so the looks differ
+#   midday / evening -> every reel format in turn (CYCLE below), so the looks differ
 ROTATION = ["surprising facts", "AI and tech tips", "money and life hacks", "motivation"]
 # Reels also rotate in calm "aesthetic clips" (stock footage + quote, scroll_club/ambient.py).
 # Carousels keep using ROTATION.
 VIDEO_ROTATION = ROTATION + ["aesthetic clips"]
 
 
-# Format plan (fixes "every video looks the same"): each day = one special format +
-# one other reel, so midday and evening never share a look, and no format repeats
-# within the week. "plain" = the classic dark list reel; its topic leans on the
-# weekly report's weights (scroll_club/rotation.py). Weekday: Mon=0 ... Sun=6.
-WEEK = {
-    0: ("depth", "plain"),
-    1: ("aesthetic clips", "true story"),
-    2: ("plain", "paid vs free"),
-    3: ("fake fact", "aesthetic clips"),
-    4: ("paid vs free", "plain"),
-    5: ("aesthetic clips", "plain"),
-    6: ("true story", "plain"),
-}
+# Format cycle (Dec 9, user: "use all the strategies, not the same video every time").
+# The two daily topic slots walk through EVERY reel format in turn: 9 steps (the plain
+# list reel twice, never back to back), an odd number so each format swaps between
+# midday and evening, comes back every 4-5 days, and two slots never share a look.
+# Slot index i = 2 * days since CYCLE_START + (0 midday, 1 evening); format = CYCLE[i % 9];
+# n = i // 9 = how many times that format came up before, so each format picks NEW
+# content every time (OFFSET continues from what already posted).
+CYCLE = ["plain", "fake fact", "true story", "aesthetic clips", "paid vs free",
+         "plain", "sketch", "depth", "parable"]
+CYCLE_START = dt.date(2026, 12, 9)
+OFFSET = {"true story": 8, "paid vs free": 1, "fake fact": 1, "parable": 1}
+# colours per format (scroll_club/render.py THEMES): the grid no longer looks like one template
+THEME = {"true story": "true story", "parable": "parable", "fake fact": "fake fact",
+         "paid vs free": "paid vs free", "trend": "trend"}
 # which topic each format belongs to (for the weekly report, carousel and captions)
 FORMAT_TOPIC = {"depth": "surprising facts", "fake fact": "surprising facts",
                 "paid vs free": "AI and tech tips", "true story": "motivation",
@@ -52,28 +53,39 @@ def topic_of(pillar):
     return FORMAT_TOPIC.get(pillar, pillar)
 
 
-def _plain_topic(day, avoid=()):
-    from scroll_club import rotation  # leans toward what the weekly report says works
-    return rotation.pick_one(ROTATION, day, "plain", avoid=set(avoid))
+def today_ct():
+    """Today in Central time (the slots are Central; the runner clock is UTC)."""
+    from zoneinfo import ZoneInfo
+    return dt.datetime.now(ZoneInfo("America/Chicago")).date()
 
 
-def _plain_chain(day):
-    """Plain-reel topic for a day: never yesterday's, never the special's topic.
-    Walks day by day from a fixed start so every day agrees with its yesterday."""
-    d, prev = dt.date(2026, 12, 1), None
-    while True:
-        special = next(x for x in WEEK[d.weekday()] if x != "plain")
-        prev = _plain_topic(d, {topic_of(special), prev})
-        if d >= day:
-            return prev
-        d += dt.timedelta(days=1)
+def slot_index(day, slot):
+    return 2 * (day - CYCLE_START).days + (1 if slot == "evening" else 0)
+
+
+def format_for(day, slot):
+    """(format, n): the format for a topic slot and how many times it came up before."""
+    i = slot_index(day, slot)
+    fmt = CYCLE[i % len(CYCLE)]
+    return fmt, i // len(CYCLE) + OFFSET.get(fmt, 0)
+
+
+def _plain_topic(day):
+    """Plain list reel topic: leans on the weekly report's weights, never the same as
+    the other slot's topic that day."""
+    from scroll_club import rotation
+    others = {topic_of(format_for(day, s)[0]) for s in ("midday", "evening")}
+    return rotation.pick_one(ROTATION, day, "plain", avoid=others)
 
 
 def plan(day=None):
     """(midday, evening) pillars for a day."""
-    day = day or dt.date.today()
-    plain = _plain_chain(day)
-    return tuple(plain if x == "plain" else x for x in WEEK[day.weekday()])
+    day = day or today_ct()
+    out = []
+    for s in ("midday", "evening"):
+        fmt = format_for(day, s)[0]
+        out.append(_plain_topic(day) if fmt == "plain" else fmt)
+    return tuple(out)
 
 
 def pillar_for(slot, day=None):
@@ -96,18 +108,25 @@ def main():
     args = ap.parse_args()
 
     pillar = args.pillar or pillar_for(args.slot)
+    n = None
+    if not args.pillar and args.slot != "morning":
+        fmt, n = format_for(today_ct(), args.slot)
+        print(f"[plan] format cycle: {fmt} (time #{n + 1})")
     print(f"[plan] slot={args.slot} topic={pillar}")
     os.makedirs(OUT, exist_ok=True)
     from scroll_club import depth
     if pillar.lower() in ("depth", "scale", "what if"):
-        video, caption = depth.make(os.path.join(OUT, f"{dt.date.today().isoformat()}-depth.mp4"))
+        video, caption = depth.make(os.path.join(OUT, f"{dt.date.today().isoformat()}-depth.mp4"), n=n)
         script = {"caption": caption}
         with open(video[:-4] + "-caption.txt", "w") as f:
             f.write(caption)
         print("\nCAPTION:\n" + caption)
     elif pillar.lower() in ("sketch", "visual metaphor"):
         from scroll_club import sketch
-        video, caption = sketch.make_reel(os.path.join(OUT, f"{dt.date.today().isoformat()}-sketch.mp4"))
+        # the Tue/Fri sketch carousel walks the list forwards; the reel walks it backwards
+        name = sketch.METAPHORS[-1 - n % len(sketch.METAPHORS)].__name__ if n is not None else None
+        video, caption = sketch.make_reel(os.path.join(OUT, f"{dt.date.today().isoformat()}-sketch.mp4"),
+                                          name=name)
         script = {"caption": caption}
         print("\nCAPTION:\n" + caption)
     elif pillar.lower() in ("aesthetic clips", "aesthetic", "ambient"):
@@ -122,13 +141,15 @@ def main():
         script = trends.script()
         if script is None:  # nothing safe/trending to make: post nothing this time
             return
+        script.setdefault("theme", "trend")
         pillar = script["trend_topic"]
     elif args.script:
         script = json.load(open(args.script))
     elif pillar == "news":
         script = writer.news_script(news.fetch_headlines())
     else:
-        script = writer.pillar_script(pillar)
+        script = writer.pillar_script(pillar, n=n)
+        script.setdefault("theme", THEME.get(pillar, "classic"))
 
     # strategy 26's "wait for it" clip goes on the plain list reel only (max one a day):
     # on every reel it made the whole grid open with the same clip
@@ -138,18 +159,7 @@ def main():
                               salt=["morning", "midday", "evening"].index(args.slot))
 
     publish(video, script["caption"], topic_of(pillar), args)
-
-    # Strategy 27: about 1 day in 4, a parable posts as an EXTRA Reel right after the
-    # midday Reel (it never replaces a slot). Only on normal slot runs, not --pillar/--script.
-    from scroll_club import story
-    if (args.slot == "midday" and not args.pillar and not args.script
-            and story.is_parable_day(dt.date.today().toordinal())):
-        try:
-            extra = story.parable_script()
-            print("\n[plan] extra Reel today: parable")
-            publish(render_script(extra, story.TOPIC), extra["caption"], story.TOPIC, args)
-        except Exception as e:  # never let the extra Reel break the main post
-            print(f"::warning::Extra parable Reel failed: {e}")
+    # Strategy 27 parables are now a regular format in CYCLE (no more extra Reel).
 
 
 HOOKED = set()  # videos that open with the hook clip (their cover skips it)
