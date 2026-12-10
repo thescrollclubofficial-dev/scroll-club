@@ -1,6 +1,6 @@
 name: Trending remake reel
 
-# Strategy 29. Once a day (9:07 PM Central; the 9 AM run was dropped Dec 9 so the
+# Strategy 29. Once a day (9:00 PM Central via the cron-job.org timer, GitHub 9:07 PM cron as backup; the 9 AM run was dropped Dec 9 so the
 # grid isn't half trend reels): read what's going viral (YouTube Shorts + Google Trends),
 # let Claude pick one safe trend that fits the page, and make OUR OWN reel about it
 # (never the other video itself). Posts to Instagram (+ Story) and YouTube Shorts.
@@ -20,6 +20,10 @@ on:
         description: "Upload to YouTube Shorts?"
         type: boolean
         default: false
+      timer:
+        description: "Leave unticked. The outside timer (cron-job.org, 9:00 PM) ticks it: the run then acts like a scheduled one."
+        type: boolean
+        default: false
 
 permissions:
   contents: write   # to save state/trends.json
@@ -29,8 +33,50 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  gate:
+    # The outside timer starts it on time; GitHub's own schedule (often 1-2 h late)
+    # stays as a backup. Whichever comes first posts; the other finds the marker and stops.
+    if: (github.event_name == 'workflow_dispatch' && inputs.timer != true) || vars.TREND_REELS == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.go.outputs.go }}
+      auto: ${{ steps.day.outputs.auto }}
+      key: ${{ steps.day.outputs.key }}
+    steps:
+      - name: Check day
+        id: day
+        env:
+          EVENT: ${{ github.event_name }}
+          TIMER: ${{ inputs.timer }}
+        run: |
+          AUTO=false
+          if [ "$EVENT" = "schedule" ] || [ "$TIMER" = "true" ]; then AUTO=true; fi
+          echo "auto=$AUTO" >> "$GITHUB_OUTPUT"
+          echo "key=trend-posted-$(TZ=America/Chicago date +%F)" >> "$GITHUB_OUTPUT"
+          echo "hour=$(TZ=America/Chicago date +%-H)" >> "$GITHUB_OUTPUT"
+      - name: Was today's trend Reel already posted?
+        id: done
+        if: steps.day.outputs.auto == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: .posted
+          key: ${{ steps.day.outputs.key }}
+          lookup-only: true
+      - name: Go or stop
+        id: go
+        env:
+          AUTO: ${{ steps.day.outputs.auto }}
+          HIT: ${{ steps.done.outputs.cache-hit }}
+          HOUR: ${{ steps.day.outputs.hour }}
+        run: |
+          GO=true
+          if [ "$HIT" = "true" ]; then echo "Today's trend Reel was already posted; nothing to do."; GO=false; fi
+          if [ "$AUTO" = "true" ] && [ "$HOUR" -lt 20 ]; then echo "Skipping: too late for the 9 PM slot (now $HOUR:00 Central)."; GO=false; fi
+          echo "go=$GO" >> "$GITHUB_OUTPUT"
+
   trend:
-    if: github.event_name == 'workflow_dispatch' || vars.TREND_REELS == 'true'
+    needs: gate
+    if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -60,7 +106,7 @@ jobs:
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}  # backup footage source (trend reels use footage)
           TZ: America/Chicago
-          EVENT: ${{ github.event_name }}
+          EVENT: ${{ needs.gate.outputs.auto == 'true' && 'schedule' || github.event_name }}
           MANUAL_POST: ${{ inputs.post }}
           MANUAL_YT: ${{ inputs.youtube }}
           AUTO_POST: ${{ vars.AUTO_POST }}
@@ -74,8 +120,17 @@ jobs:
             ARGS+=(--youtube)
           fi
           python make_video.py "${ARGS[@]}"
+      - name: Mark today's trend Reel as done (so the backup run doesn't post again)
+        if: success() && needs.gate.outputs.auto == 'true'
+        run: mkdir -p .posted && echo done > .posted/done
+      - uses: actions/cache/save@v4
+        if: success() && needs.gate.outputs.auto == 'true'
+        continue-on-error: true
+        with:
+          path: .posted
+          key: ${{ needs.gate.outputs.key }}
       - name: Remember which trend was used
-        if: success() && (github.event_name == 'schedule' || inputs.post || inputs.youtube)
+        if: success() && (needs.gate.outputs.auto == 'true' || inputs.post || inputs.youtube)
         run: |
           git config user.name "scroll-club-bot"
           git config user.email "github-actions[bot]@users.noreply.github.com"
