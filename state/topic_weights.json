@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-07",
+ "updated": "2026-12-10",
  "followers": 2,
  "history": [
   {
@@ -25,6 +25,18 @@
    },
    "followers": 2,
    "posts": 25
+  },
+  {
+   "date": "2026-12-10",
+   "weights": {
+    "surprising facts": 1.5,
+    "AI and tech tips": 0.85,
+    "money and life hacks": 0.76,
+    "motivation": 0.85,
+    "aesthetic clips": 1.03
+   },
+   "followers": 2,
+   "posts": 41
   }
  ],
  "insights": false,
