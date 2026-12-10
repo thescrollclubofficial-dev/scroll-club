@@ -5,6 +5,8 @@ retention-editor role to it, and gives carousels the same second pass.
 
 Viral-score loop in EDITOR from @cookin.code (posts scored before posting, 85+ goes
 viral, under 70 gets swiped); numbers-as-words rule from @savirsuda's script prompt.
+Promise check from @scottsmithyta (viewers who leave early were promised something
+the video didn't show soon enough).
 From saved posts by @iknowig ("Act as a scroll-stopping copywriter...", "Act as a
 retention editor who watches content with a stopwatch..."), @thebizmomari and
 @milamarksonofficial ("Act as a social media growth strategist..."). Only used when
@@ -44,7 +46,10 @@ EDITOR = (
     "that are not already in the draft. Before you answer, give the hook a viral score "
     "out of 100 (85+ goes viral, 70-84 is solid, under 70 gets swiped). If it scores "
     "under 85, write a stronger hook and score it again, up to three tries, and keep "
-    "the best. Do not include the score in the JSON.")
+    "the best. Then check the promise: the first beat must start giving exactly what "
+    "the hook promised. If the reel never delivers what the hook says, change the hook "
+    "to match the reel, not the facts to match the hook. Do not include the score in "
+    "the JSON.")
 
 EDIT_TASK = """Here is a draft {kind} as JSON:
 
