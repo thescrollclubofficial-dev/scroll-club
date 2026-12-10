@@ -45,8 +45,14 @@ def _measure(p):
     return p["views"] if p.get("views") is not None else p["likes"] + 2 * p["comments"]
 
 
+def _banned(text):
+    return "fake" in (text or "").lower()
+
+
 def rank(posts):
-    reels = [p for p in posts if (p.get("format") or "").startswith("reel") and p.get("topic")]
+    # Spot-the-fake reels are retired (user, 9 Dec): never hold them up as a model.
+    reels = [p for p in posts if (p.get("format") or "").startswith("reel") and p.get("topic")
+             and not _banned(p.get("first_line"))]
     return sorted(reels, key=_measure, reverse=True)
 
 
@@ -112,13 +118,18 @@ def lesson(topic, today=None):
         return ""
     if age > 14:  # stale: the weekly report stopped running
         return ""
-    hooks = "\n".join(f"- \"{b['hook']}\" ({b['topic']})" for b in w["best"][:3])
+    best = [b for b in w["best"] if not _banned(b.get("hook"))]
+    if not best:
+        return ""
+    hooks = "\n".join(f"- \"{b['hook']}\" ({b['topic']})" for b in best[:3])
     text = ("\n\nOur OWN best reels lately (by " + w.get("measure", "views") + "). Build on "
             "what they share; never reuse their words:\n" + hooks)
-    if w.get("repeat"):
-        text += "\nWhat keeps working for us:\n" + "\n".join(f"- {x}" for x in w["repeat"][:3])
-    if w.get("drop"):
-        text += "\nStop doing:\n" + "\n".join(f"- {x}" for x in w["drop"][:2])
+    rep = [x for x in w.get("repeat", []) if not _banned(x)]
+    drop = [x for x in w.get("drop", []) if not _banned(x)]
+    if rep:
+        text += "\nWhat keeps working for us:\n" + "\n".join(f"- {x}" for x in rep[:3])
+    if drop:
+        text += "\nStop doing:\n" + "\n".join(f"- {x}" for x in drop[:2])
     p2 = w.get("part2")
     # One "Part 2" per week, on the first day of the week after the report that the
     # winner's topic comes up (topics rotate every other day, so it's day 2 or 3).
