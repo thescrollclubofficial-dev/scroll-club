@@ -8,10 +8,11 @@ schedule:
   4 PM   carousel             (+ Story)
          sketch image, Tue + Fri from 8 Dec (+ Story)
   7 PM   topic Reel           (+ Story + YouTube Short)
+  9 PM   trend Reel, when TREND_REELS=true (+ Story + YouTube Short)
 Mondays also: 6:13 AM copy-the-system research run (systems.yml, posts nothing).
 
 Each slot is started by GitHub's own schedule and by the outside timer
-(cron-job.org, 8 AM / 12 PM / 4 PM / 7 PM); the second one skips, so skipped
+(cron-job.org, 8 AM / 12 PM / 4 PM / 7 PM / 9 PM trend); the second one skips, so skipped
 runs are normal and not reported.
 
 Sources: Instagram API (posts + live Stories), the YouTube channel's public
@@ -155,11 +156,11 @@ def output_only(log):
 
 
 def gh_runs(day):
-    """Today's video/carousel runs, with any problems found in their logs."""
+    """Today's video/carousel/trend runs, with any problems found in their logs."""
     start = dt.datetime.combine(day, dt.time(0), CT).astimezone(UTC)
     end = start + dt.timedelta(days=1, hours=6)
     runs = []
-    for wf in ("daily.yml", "carousel.yml", "systems.yml"):
+    for wf in ("daily.yml", "carousel.yml", "trends.yml", "systems.yml"):
         r = gh(f"actions/workflows/{wf}/runs", per_page=50,
                created=f"{start:%Y-%m-%dT%H:%M:%SZ}..{end:%Y-%m-%dT%H:%M:%SZ}")
         if r is None:
