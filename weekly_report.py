@@ -20,7 +20,7 @@ import os
 import sys
 
 from make_video import ROTATION, VIDEO_ROTATION
-from scroll_club import insights
+from scroll_club import insights, winners
 from scroll_club.rotation import MAX_W, MIN_W, WEIGHTS_FILE
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -171,6 +171,11 @@ def main():
     report = write_report(day, acct, posts, stored.get("followers"), dms_sent(now - dt.timedelta(days=args.days)),
                           bool(api.insights_ok), api.insights_error, topics, by_group(posts, "format"),
                           by_group(posts, "slot"), old_w, new_w, why, tune)
+    try:  # strategy 32: rank our own reels and tell the writer what to repeat
+        won = winners.refresh(None, api, now) if tune else winners.load()
+        report += winners.report_md(won)
+    except Exception as e:
+        print(f"::warning::winners: {e}")
     os.makedirs(REPORTS, exist_ok=True)
     path = os.path.join(REPORTS, f"weekly-{day.isoformat()}.md")
     with open(path, "w") as f:
