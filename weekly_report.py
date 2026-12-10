@@ -172,7 +172,7 @@ def main():
                           bool(api.insights_ok), api.insights_error, topics, by_group(posts, "format"),
                           by_group(posts, "slot"), old_w, new_w, why, tune)
     try:  # strategy 32: rank our own reels and tell the writer what to repeat
-        won = winners.refresh(None, api, now) if tune else winners.load()
+        won = winners.refresh(None, api, now) if posts else winners.load()
         report += winners.report_md(won)
     except Exception as e:
         print(f"::warning::winners: {e}")
