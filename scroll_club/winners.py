@@ -66,12 +66,14 @@ def refresh(posts=None, api=None, now=None):
     k = max(3, min(5, len(ranked) // 3))
     best, worst = ranked[:k], ranked[-k:]
     med = statistics.median(_measure(p) for p in ranked) or 0
-    top = ranked[0]
+    # Only written reels can get a Part 2 (news and aesthetic clips are made another way).
+    top = next((p for p in ranked if p["topic"] not in ("news", "aesthetic clips")), ranked[0])
     out = {"date": now.date().isoformat(), "measure": measure, "median": med,
            "best": [{"hook": p["first_line"], "topic": p["topic"], "format": p["format"],
                      "score": _measure(p), "link": p.get("link", "")} for p in best],
            "part2": ({"hook": top["first_line"], "topic": top["topic"], "score": _measure(top)}
-                     if _measure(top) >= 2 * max(med, 1) else None),
+                     if top["topic"] not in ("news", "aesthetic clips")
+                     and _measure(top) >= 2 * max(med, 1) else None),
            "repeat": [], "drop": [], "ideas": []}
     try:
         got = writer._claude(PROMPT.format(measure=measure, best="\n".join(map(line, best)),
