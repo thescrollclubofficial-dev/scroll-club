@@ -37,6 +37,29 @@ def _check(r):
     return r.json()
 
 
+def _publish(API, uid, tok, cid):
+    """Step 4, called once (a retry could double-post). Instagram sometimes answers
+    media_publish with an error (seen Dec 7-9: 403 "action is blocked") although the
+    post went live. Then the container says PUBLISHED: count that as a success, so
+    the run doesn't fail and a later run doesn't post the same thing again."""
+    r = requests.post(f"{API}/{VERSION}/{uid}/media_publish",
+                      data={"creation_id": cid, "access_token": tok})
+    if r.status_code < 400:
+        return r.json()["id"]
+    for _ in range(6):
+        time.sleep(10)
+        try:
+            s = requests.get(f"{API}/{VERSION}/{cid}", params={
+                "fields": "status_code", "access_token": tok}, timeout=30).json()
+        except (requests.RequestException, ValueError):
+            continue
+        if s.get("status_code") == "PUBLISHED":
+            print(f"::warning::Instagram answered media_publish with {r.status_code} but the "
+                  f"post is live (container {cid}): {r.text[:300]}")
+            return cid
+    _check(r)
+
+
 def _prepare_reel(API, uid, tok, video_path, caption, share_to_feed, trial=False, thumb_offset=None):
     """Steps 1-3: create the container, upload the video, wait until processed.
     trial=True makes it a Trial Reel: shown to non-followers only, and Instagram
@@ -87,8 +110,7 @@ def post_reel(video_path, caption, share_to_feed=True, attempts=3, trial=False, 
         print(f"[instagram] container {cid} ready (trial={trial}); NOT published")
         return cid
     # 4) publish (only once, so a retry never double-posts)
-    p = _check(requests.post(f"{API}/{VERSION}/{uid}/media_publish",
-                             data={"creation_id": cid, "access_token": tok}))
+    p = {"id": _publish(API, uid, tok, cid)}
     print(f"[instagram] published media id {p['id']}")
     return p["id"]
 
@@ -98,36 +120,52 @@ def story_on():
     return os.environ.get("AUTO_STORY", "").strip().lower() == "true"
 
 
-def post_story_video(video_path):
-    """Share a vertical video to the Story (resumable upload, like a Reel)."""
+def _story_container(API, uid, tok, video_path=None, image_url=None):
+    """Create a Story container and wait until Instagram has processed it."""
+    if video_path:
+        c = _check(requests.post(f"{API}/{VERSION}/{uid}/media", data={
+            "media_type": "STORIES", "upload_type": "resumable", "access_token": tok}))
+        cid = c["id"]
+        upload_uri = c.get("uri") or f"https://rupload.facebook.com/ig-api-upload/{VERSION}/{cid}"
+        size = os.path.getsize(video_path)
+        with open(video_path, "rb") as fh:
+            _check(requests.post(upload_uri, data=fh, headers={
+                "Authorization": f"OAuth {tok}", "offset": "0", "file_size": str(size)}, timeout=600))
+        _wait(API, cid, tok, "story video", tries=60, pause=10)
+        return cid
+    c = _check(requests.post(f"{API}/{VERSION}/{uid}/media", data={
+        "media_type": "STORIES", "image_url": image_url, "access_token": tok}))
+    _wait(API, c["id"], tok, "story image")
+    return c["id"]
+
+
+def _post_story(video_path=None, image_url=None, attempts=3):
+    # Story uploads sometimes fail with "ProcessingFailedError". Nothing is public
+    # before media_publish, so a fresh container is a safe retry (no double Story).
     uid, tok = _env()
     API = _host(tok)
-    c = _check(requests.post(f"{API}/{VERSION}/{uid}/media", data={
-        "media_type": "STORIES", "upload_type": "resumable", "access_token": tok}))
-    cid = c["id"]
-    upload_uri = c.get("uri") or f"https://rupload.facebook.com/ig-api-upload/{VERSION}/{cid}"
-    size = os.path.getsize(video_path)
-    with open(video_path, "rb") as fh:
-        _check(requests.post(upload_uri, data=fh, headers={
-            "Authorization": f"OAuth {tok}", "offset": "0", "file_size": str(size)}, timeout=600))
-    _wait(API, cid, tok, "story video", tries=60, pause=10)
-    p = _check(requests.post(f"{API}/{VERSION}/{uid}/media_publish",
-                             data={"creation_id": cid, "access_token": tok}))
-    print(f"[instagram] published story id {p['id']}")
-    return p["id"]
+    for n in range(1, attempts + 1):
+        try:
+            cid = _story_container(API, uid, tok, video_path, image_url)
+            break
+        except (RuntimeError, requests.RequestException) as e:
+            if n == attempts:
+                raise
+            print(f"[instagram] story upload attempt {n} failed ({e}); retrying in 60s")
+            time.sleep(60)
+    sid = _publish(API, uid, tok, cid)
+    print(f"[instagram] published story id {sid}")
+    return sid
+
+
+def post_story_video(video_path):
+    """Share a vertical video to the Story (resumable upload, like a Reel)."""
+    return _post_story(video_path=video_path)
 
 
 def post_story_image(image_url):
     """Share a 1080x1920 JPEG (public URL) to the Story."""
-    uid, tok = _env()
-    API = _host(tok)
-    c = _check(requests.post(f"{API}/{VERSION}/{uid}/media", data={
-        "media_type": "STORIES", "image_url": image_url, "access_token": tok}))
-    _wait(API, c["id"], tok, "story image")
-    p = _check(requests.post(f"{API}/{VERSION}/{uid}/media_publish",
-                             data={"creation_id": c["id"], "access_token": tok}))
-    print(f"[instagram] published story id {p['id']}")
-    return p["id"]
+    return _post_story(image_url=image_url)
 
 
 def refresh_token():
@@ -166,8 +204,7 @@ def post_carousel(image_urls, caption):
         "media_type": "CAROUSEL", "children": ",".join(children), "caption": caption,
         "access_token": tok}))
     _wait(API, c["id"], tok, "carousel")
-    p = _check(requests.post(f"{API}/{VERSION}/{uid}/media_publish",
-                             data={"creation_id": c["id"], "access_token": tok}))
+    p = {"id": _publish(API, uid, tok, c["id"])}
     print(f"[instagram] published carousel media id {p['id']}")
     return p["id"]
 
@@ -178,7 +215,6 @@ def post_image(image_url, caption):
     c = _check(requests.post(f"{API}/{VERSION}/{uid}/media", data={
         "image_url": image_url, "caption": caption, "access_token": tok}))
     _wait(API, c["id"], tok, "image")
-    p = _check(requests.post(f"{API}/{VERSION}/{uid}/media_publish",
-                             data={"creation_id": c["id"], "access_token": tok}))
+    p = {"id": _publish(API, uid, tok, c["id"])}
     print(f"[instagram] published image media id {p['id']}")
     return p["id"]
