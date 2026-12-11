@@ -244,22 +244,56 @@ Everything must be accurate. Plain words. Avoid these recent covers: {recent}
 Return ONLY JSON with keys cover, sub, slides, checklist_title, checklist, question."""
 
 
+def _repeats(data):
+    """Slides (or the cover) that repeat something the page already posted."""
+    from . import history
+    found = []
+    for text in [data.get("cover", "")] + [s.get("title", "") for s in data.get("slides", [])]:
+        old = history.repeats(text)
+        if old:
+            found.append(text)
+            print(f"[carousel] repeat: \"{text}\" was already posted (\"{old[:70]}\")")
+    return found
+
+
 def write(topic, day_ordinal, recent=""):
-    """Claude writes it if ANTHROPIC_API_KEY is set, else the ready-made bank."""
-    from . import writer
-    data = None
-    try:
-        from . import roles
-        data = writer._claude(PROMPT.format(topic=topic, recent=recent or "none"),
-                              system=roles.CAROUSEL)
-        if data:
-            data = roles.edit("carousel", data)
-    except Exception as e:
-        print(f"[carousel] Claude failed ({e}); using the ready-made bank")
+    """Claude writes it if ANTHROPIC_API_KEY is set, else the ready-made bank.
+    Never repeats a fact the page already posted (checked against old captions)."""
+    from . import history, writer
+    used = recent or history.recent_text() or "none"
+    data, tries = None, 0
+    while tries < 3:
+        tries += 1
+        try:
+            from . import roles
+            data = writer._claude(PROMPT.format(topic=topic, recent=used)
+                                  + "\nNEVER reuse a fact, cover or example the page already posted; "
+                                    "every slide must be new to our followers.",
+                                  system=roles.CAROUSEL)
+            if data:
+                data = roles.edit("carousel", data)
+        except Exception as e:
+            print(f"[carousel] Claude failed ({e}); using the ready-made bank")
+            data = None
+        if data is None:
+            break
+        bad = _repeats(data)
+        if not bad:
+            break
+        used = "; ".join(bad) + " | " + used
+        if tries == 3:
+            print("::warning::Claude kept repeating old facts; trying the ready-made bank")
+            data = None
     if data is None:
         from .carousel_bank import CAROUSELS
         items = CAROUSELS[topic]
-        data = dict(items[(day_ordinal // 4) % len(items)])
+        start = (day_ordinal // 4) % len(items)
+        for k in range(len(items)):  # first bank carousel with nothing already posted
+            data = dict(items[(start + k) % len(items)])
+            if not _repeats(data):
+                break
+        else:
+            print("::warning::every ready-made carousel for this topic repeats an old post")
         print(f"[carousel] free mode: \"{data['cover']}\"")
     data["topic"] = topic
     return data
