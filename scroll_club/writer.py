@@ -184,6 +184,18 @@ def series_number(day=None):
     return max(1, (day - LAUNCH).days // 2 + 1)
 
 
+def _repeats(data):
+    """Hook/beat headlines that repeat something the page already posted."""
+    from . import history
+    found = []
+    for text in [data.get("hook", "")] + [b.get("headline", "") for b in data.get("beats", [])]:
+        old = history.repeats(text)
+        if old:
+            found.append(text)
+            print(f"[writer] repeat: \"{text}\" was already posted (\"{old[:70]}\")")
+    return found
+
+
 def pillar_script(pillar, recent="", n=None):
     import random
     from . import versus
@@ -204,23 +216,41 @@ def pillar_script(pillar, recent="", n=None):
         rnd = random.Random(dt.date.today().toordinal() * 31 + len(pillar))
         pillar = f"{pillar} (today's angle: {rnd.choice(angles)})"
     topic = pillar.split(" (")[0]
+    from . import history
+    used = recent or history.recent_text() or "none"
     data = None
-    try:
-        from . import growth, outliers, roles, systems, trials, winners
-        data = _claude(PILLAR_PROMPT.format(pillar=pillar, recent=recent or "none",
-                                            hook_types=growth.HOOK_TYPES + outliers.trending(topic) + systems.patterns(topic) + trials.lesson() + winners.lesson(topic),
-                                            retention=growth.RETENTION_RULES +
-                                            (growth.MOTIVATION_FRAME if topic == "motivation" else "")),
-                       system=roles.WRITER)
-        if data:
-            data = _review(data, topic)
-    except Exception as e:
-        print(f"[writer] Claude failed ({e}); using the ready-made script bank")
+    for attempt in range(3):  # never repeat a fact/hook the page already posted
+        try:
+            from . import growth, outliers, roles, systems, trials, winners
+            data = _claude(PILLAR_PROMPT.format(pillar=pillar, recent=used,
+                                                hook_types=growth.HOOK_TYPES + outliers.trending(topic) + systems.patterns(topic) + trials.lesson() + winners.lesson(topic),
+                                                retention=growth.RETENTION_RULES +
+                                                (growth.MOTIVATION_FRAME if topic == "motivation" else ""))
+                           + "\nNEVER reuse a fact, example or hook the page already posted.",
+                           system=roles.WRITER)
+            if data:
+                data = _review(data, topic)
+        except Exception as e:
+            print(f"[writer] Claude failed ({e}); using the ready-made script bank")
+            data = None
+        if data is None:
+            break
+        bad = _repeats(data)
+        if not bad:
+            break
+        used = "; ".join(bad) + " | " + used
+        if attempt == 2:
+            print("::warning::Claude kept repeating old facts; trying the ready-made bank")
+            data = None
     if data is None:
         from . import bank
         if topic not in bank.BANK:
             raise SystemExit(f"No Claude key and no ready-made scripts for '{topic}'.")
-        data = bank.pick(topic, dt.date.today().toordinal())
+        day = dt.date.today().toordinal()
+        for k in range(len(bank.BANK[topic])):  # first ready-made script not posted before
+            data = bank.pick(topic, day + 2 * k)
+            if not _repeats(data):
+                break
         print(f"[writer] free mode: using ready-made script \"{data['hook']}\"")
     label = topic.upper()
     tag = TAGS.get(topic, topic.split()[0].upper())
