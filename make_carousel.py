@@ -40,9 +40,16 @@ def main():
     ap.add_argument("--post", action="store_true", help="publish the carousel to Instagram")
     ap.add_argument("--post-static", action="store_true", help="publish the checklist image")
     ap.add_argument("--post-reel", action="store_true", help="publish the 7-second reel")
+    ap.add_argument("--again", action="store_true",
+                    help="post even if a carousel already went out today")
     args = ap.parse_args()
 
     day = dt.date.today()
+    if args.post and not args.again:
+        from scroll_club import history
+        if history.posted_today("CAROUSEL_ALBUM"):  # read from Instagram itself
+            print("::notice::A carousel was already posted today, so nothing is posted again.")
+            return
     from scroll_club import sketch
     if args.style == "sketch":  # asked for by hand: only the sketch
         return sketch_day(args, day)
@@ -80,7 +87,17 @@ def main():
         if extra:
             story_url = urls.pop()
         if args.post:
-            instagram.post_carousel(urls[:-1], cap)
+            try:
+                instagram.post_carousel(urls[:-1], cap)
+            except Exception as e:
+                # Instagram sometimes errors (403 rate limit) although the post went live:
+                # then count it as posted, so a backup run doesn't post it twice
+                import time
+                from scroll_club import history
+                time.sleep(60)
+                if not history.posted_today("CAROUSEL_ALBUM"):
+                    raise
+                print(f"::warning::Instagram answered with an error but the carousel is live: {str(e)[:200]}")
             if extra:
                 try:
                     instagram.post_story_image(story_url)
