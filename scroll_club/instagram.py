@@ -42,6 +42,7 @@ def _publish(API, uid, tok, cid):
     media_publish with an error (seen Dec 7-9: 403 "action is blocked") although the
     post went live. Then the container says PUBLISHED: count that as a success, so
     the run doesn't fail and a later run doesn't post the same thing again."""
+    started = time.time()
     r = requests.post(f"{API}/{VERSION}/{uid}/media_publish",
                       data={"creation_id": cid, "access_token": tok})
     if r.status_code < 400:
@@ -57,6 +58,19 @@ def _publish(API, uid, tok, cid):
             print(f"::warning::Instagram answered media_publish with {r.status_code} but the "
                   f"post is live (container {cid}): {r.text[:300]}")
             return cid
+    # The container didn't say so (seen Dec 10): look for a brand-new post or Story.
+    import datetime as _dt
+    for edge in ("media", "stories"):
+        try:
+            items = requests.get(f"{API}/{VERSION}/{uid}/{edge}", params={
+                "fields": "id,timestamp", "limit": 1, "access_token": tok}, timeout=30).json().get("data", [])
+            ts = _dt.datetime.strptime(items[0]["timestamp"], "%Y-%m-%dT%H:%M:%S%z").timestamp() if items else 0
+        except (requests.RequestException, ValueError, KeyError):
+            continue
+        if ts >= started - 60:
+            print(f"::warning::Instagram answered media_publish with {r.status_code} but a new "
+                  f"{'Story' if edge == 'stories' else 'post'} is live ({items[0]['id']}): {r.text[:300]}")
+            return items[0]["id"]
     _check(r)
 
 
