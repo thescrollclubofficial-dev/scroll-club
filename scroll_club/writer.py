@@ -164,7 +164,8 @@ ANGLES = {
     "AI and tech tips": ["a free AI tool trick", "a phone shortcut", "a ChatGPT/Claude prompt tip",
                          "a privacy setting", "a Google search trick", "a laptop productivity hack"],
     "money and life hacks": ["saving on groceries", "budgeting rule", "subscriptions",
-                             "credit score basics", "travel savings", "a home hack", "a time-saving habit"],
+                             "credit score basics", "travel savings", "a home hack", "a time-saving habit",
+                             "worth it or a waste? quick verdicts on 3 common purchases"],
     "motivation": ["discipline", "consistency", "starting small", "failure", "focus",
                    "morning routine", "self-belief"],
 }
