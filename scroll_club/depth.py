@@ -18,7 +18,7 @@ import tempfile
 import numpy as np
 from PIL import Image, ImageDraw
 
-from . import render, voice
+from . import fx, render, voice
 from .render import ACCENT, HANDLE, INK, MUTED, WHITE, W, H, FPS, font, pill, wrap
 
 TOPIC = "surprising facts"
@@ -69,6 +69,30 @@ SCALES = [
          (400000, "400 km", "Space station", "The International Space Station circles Earth about 400 kilometers up."),
          (384400000, "384,400 km", "The Moon", "The Moon is about 384,400 kilometers away."),
      ], "question": "How high would you go?"},
+    {"hook": "How high can things fly?", "dir": "up",
+     "colors": [(0, (120, 190, 255)), (0.35, (50, 100, 190)), (0.6, (14, 26, 70)), (1, (2, 3, 12))],
+     "stops": [
+         (330, "330 m", "Eiffel Tower", "The top of the Eiffel Tower is about 330 meters up."),
+         (2000, "2 km", "Puffy clouds", "Low puffy clouds often start around 2 kilometers up."),
+         (8849, "8,849 m", "Mount Everest", "Everest's summit, 8,849 meters. Climbers need bottled oxygen."),
+         (11300, "11.3 km", "Highest bird",
+          "In 1973 a Ruppell's vulture hit a plane at 11,300 meters, the highest bird ever recorded."),
+         (18000, "18 km", "Concorde", "Concorde cruised about 18 kilometers up, high enough to see Earth curve."),
+         (35000, "35 km", "Weather balloons", "Weather balloons climb to around 35 kilometers before they pop."),
+         (400000, "400 km", "Space station", "And the space station orbits about 400 kilometers up."),
+     ], "question": "Which height surprised you?"},
+    {"hook": "How deep can animals dive?", "dir": "down",
+     "colors": [(0, (40, 150, 220)), (0.35, (14, 70, 140)), (0.6, (6, 22, 60)), (1, (2, 4, 14))],
+     "stops": [
+         (214, "214 m", "Deepest human", "The deepest a human has gone on one breath is 214 meters."),
+         (564, "564 m", "Emperor penguin", "Emperor penguins have been recorded diving to 564 meters."),
+         (2000, "2,000 m", "Sperm whale", "Sperm whales hunt giant squid more than 2,000 meters down."),
+         (2388, "2,388 m", "Elephant seal", "An elephant seal was tracked at 2,388 meters."),
+         (2992, "2,992 m", "Record holder",
+          "The record belongs to a Cuvier's beaked whale. 2,992 meters, on one breath."),
+         (8336, "8,336 m", "Deepest fish",
+          "And the deepest fish ever filmed, a snailfish, was swimming at 8,336 meters."),
+     ], "question": "Which animal shocked you?"},
 ]
 
 
@@ -222,7 +246,9 @@ def make(out_path, day=None, n=None):
 
     tmp = tempfile.mkdtemp()
     wav = os.path.join(tmp, "voice.wav")
-    render._write_wav(wav, np.concatenate(audios))
+    # music bed + whoosh on every new stop + louder mix (Dec 12 "reels are boring" fix)
+    hits = [starts[i] for i, s in enumerate(segs) if s["kind"] != "hook"]
+    render._write_wav(wav, fx.master(np.concatenate(audios), fx.bed(total, hits, voice.SR)))
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
            "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", wav,
            "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
