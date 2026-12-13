@@ -2,7 +2,7 @@
 
 Looks at what actually went out today (Central time) and compares it with the
 schedule:
-  8 AM   news Reel            (+ Story + YouTube Short)
+  8 AM   news Story only      (from 13 Dec; before that a news Reel + Story + YouTube Short)
   12 PM  topic Reel           (+ Story + YouTube Short)
          parable Reel, 1 day in 4 from 6 Dec (+ Story + YouTube Short)
   4 PM   carousel             (+ Story)
@@ -50,11 +50,15 @@ SKETCH_START = dt.date(2026, 12, 8)    # scroll_club/sketch.py
 
 
 # ------------------------------------------------------------------ the plan
+NEWS_STORY_START = dt.date(2026, 12, 13)  # make_video.py: the morning news is a Story only
+
+
 def expected(day):
     """Slots for one day: (label, hour, kind, how many, story?, youtube?)."""
     parable = PARABLE_START <= day < CYCLE_START and day.toordinal() % 4 == 2
     sketch = day >= SKETCH_START and day.weekday() in (1, 4)
-    slots = [("8 AM news Reel", 8, "REEL", 1, True, True),
+    slots = [("8 AM news Reel", 8, "REEL", 1, True, True)] if day < NEWS_STORY_START else []
+    slots += [
              ("12 PM Reel" + (" + parable Reel" if parable else ""), 12, "REEL", 2 if parable else 1, True, True),
              ("4 PM carousel", 16, "CAROUSEL_ALBUM", 1, True, False)]
     if sketch:
@@ -295,12 +299,21 @@ def check(day, now):
     elif story_err:
         lines.append(f"Stories: couldn't check ({story_err}).")
     else:
-        want = len(posts)
+        news_story = day >= NEWS_STORY_START
+        want = len(posts) + (1 if news_story else 0)
         mark = "✅" if len(stories) >= want else "❌"
         lines.append(f"{mark} Stories: {len(stories)} live for {want} post(s) today" +
                      (": " + ", ".join(hm(t) for t in sorted(stories)) if stories else ""))
         if len(stories) < want:
             problems.append(f"Stories: only {len(stories)} of {want} shared")
+        if news_story:  # the 8 AM news goes to the Story only (no Reel, no Short)
+            due = dt.datetime.combine(day, dt.time(8), CT)
+            early = [t for t in stories if due - dt.timedelta(minutes=30) <= t <= due + dt.timedelta(hours=3)]
+            if early:
+                lines.append(f"✅ 8 AM news Story shared {hm(min(early))}")
+            elif now >= due + dt.timedelta(minutes=ON_TIME_MIN):
+                lines.append("❌ 8 AM news Story missing")
+                problems.append("8 AM news Story missing")
     if yt_err:
         lines.append(f"YouTube: couldn't check ({yt_err}).")
     elif not yt_on:
