@@ -12,6 +12,7 @@ Examples:
                                             # (one of the 7 formats in CYCLE below)
   python make_video.py --pillar sketch      # the pen draws today's visual metaphor (7.5 s)
   python make_video.py --pillar trend       # our own reel about what's viral right now (strategy 29)
+  python make_video.py --pillar "scale zoom" # camera zooms ant -> Sun at true scale (scale_zoom.py)
 """
 import argparse
 import datetime as dt
@@ -20,32 +21,31 @@ import os
 
 from scroll_club import news, render, writer
 
-# Three posts a day:
-#   morning -> The Scroll Club Briefing (news), every day
-#   midday / evening -> every reel format in turn (CYCLE below), so the looks differ
+# Daily:
+#   morning -> The Scroll Club Briefing (news) as a STORY only (Dec 12: news reels got 2-28 views)
+#   midday / evening -> the motion reel formats in turn (CYCLE below)
 ROTATION = ["surprising facts", "AI and tech tips", "money and life hacks", "motivation"]
 # Reels also rotate in calm "aesthetic clips" (stock footage + quote, scroll_club/ambient.py).
 # Carousels keep using ROTATION.
 VIDEO_ROTATION = ROTATION + ["aesthetic clips"]
 
 
-# Format cycle (Dec 9, user: "use all the strategies, not the same video every time").
-# The two daily topic slots walk through the reel formats in turn: 7 steps, an odd number
-# so each format swaps between midday and evening, comes back every 3-4 days, and two
-# slots never share a look. "Spot the fake" (fakefact.py) is OUT: user asked Dec 9
-# "don't upload fake related posts".
-# Slot index i = 2 * days since CYCLE_START + (0 midday, 1 evening); format = CYCLE[i % 7];
-# n = i // 7 = how many times that format came up before, so each format picks NEW
+# Format cycle. Dec 12, user: "Reels that you're posting are very boring". Views showed the
+# moving formats win (dig down 132, sketch 131, aesthetic footage 92, fly up 45) and text over a
+# still background loses (news 2-28, plain lists 2-11, true story 12-18, paid vs free 18,
+# parable 3), so the user approved motion-only reels. Plain / true story / paid vs free /
+# parable are no longer reels (the topics live on in the daily carousel).
+# Slot index i = 2 * days since CYCLE_START + (0 midday, 1 evening); format = CYCLE[i % 4];
+# n = i // 4 = how many times that format came up before, so each format picks NEW
 # content every time (OFFSET continues from what already posted).
-CYCLE = ["plain", "true story", "aesthetic clips", "paid vs free",
-         "sketch", "depth", "parable"]
-CYCLE_START = dt.date(2026, 12, 9)
-OFFSET = {"true story": 8, "paid vs free": 1, "fake fact": 1, "parable": 1}
+CYCLE = ["scale zoom", "sketch", "aesthetic clips", "depth"]
+CYCLE_START = dt.date(2026, 12, 13)
+OFFSET = {"depth": 3, "sketch": 1, "true story": 8, "paid vs free": 1, "fake fact": 1, "parable": 1}
 # colours per format (scroll_club/render.py THEMES): the grid no longer looks like one template
 THEME = {"true story": "true story", "parable": "parable", "fake fact": "fake fact",
          "paid vs free": "paid vs free", "trend": "trend"}
 # which topic each format belongs to (for the weekly report, carousel and captions)
-FORMAT_TOPIC = {"depth": "surprising facts", "fake fact": "surprising facts",
+FORMAT_TOPIC = {"depth": "surprising facts", "scale zoom": "surprising facts", "fake fact": "surprising facts",
                 "paid vs free": "AI and tech tips", "true story": "motivation",
                 "parable": "motivation", "sketch": "motivation", "aesthetic clips": "aesthetic clips", "news": "news"}
 
@@ -116,7 +116,15 @@ def main():
     print(f"[plan] slot={args.slot} topic={pillar}")
     os.makedirs(OUT, exist_ok=True)
     from scroll_club import depth
-    if pillar.lower() in ("depth", "scale", "what if"):
+    if pillar.lower() in ("scale zoom", "zoom"):
+        from scroll_club import scale_zoom
+        video, caption = scale_zoom.make(
+            os.path.join(OUT, f"{dt.date.today().isoformat()}-scale-zoom.mp4"), n=n or 0)
+        script = {"caption": caption}
+        with open(video[:-4] + "-caption.txt", "w") as f:
+            f.write(caption)
+        print("\nCAPTION:\n" + caption)
+    elif pillar.lower() in ("depth", "scale", "what if"):
         video, caption = depth.make(os.path.join(OUT, f"{dt.date.today().isoformat()}-depth.mp4"), n=n)
         script = {"caption": caption}
         with open(video[:-4] + "-caption.txt", "w") as f:
@@ -159,6 +167,9 @@ def main():
         video = render_script(script, pillar, hook=plain,
                               salt=["morning", "midday", "evening"].index(args.slot))
 
+    if pillar == "news" and args.slot == "morning" and not args.pillar:
+        publish_story_only(video, args)  # the morning news is a Story now, not a Reel
+        return
     publish(video, script["caption"], topic_of(pillar), args)
     # Strategy 27 parables are now a regular format in CYCLE (no more extra Reel).
 
@@ -189,6 +200,17 @@ def render_script(script, pillar, hook=False, salt=0):
         f.write(script["caption"])
     print("\nCAPTION:\n" + script["caption"])
     return video
+
+
+def publish_story_only(video, args):
+    """Morning news (Dec 12): share the briefing to the Story only. No feed Reel, no YouTube
+    Short, so the grid and the Shorts channel only get the motion formats."""
+    if args.post:
+        from scroll_club import instagram
+        instagram.post_story_video(video)
+        print("[news] shared to the Story (no Reel)")
+    else:
+        print("[news] Story only: not posted (no --post)")
 
 
 def publish(video, caption, pillar, args):
