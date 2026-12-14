@@ -1,151 +1,137 @@
 {
- "date": "2026-12-07",
+ "date": "2026-12-14",
  "topics": {
   "surprising facts": {
    "channels": [],
    "winning_patterns": [
-    "Three-fact set on one theme, each fact with a one-line context beat, 30-45 seconds",
-    "Curiosity-gap opener that states a surprising claim, then reveals the explanation in the last fact",
-    "Science, space, or history topics on Shorts, with bold on-screen text for each fact",
-    "Series format with one consistent visual template and varied topics week to week"
+    "One surprising fact per Short, explained through its mechanism, with large captions",
+    "Science, space, or history facts, which lead median Shorts views among faceless channels",
+    "Three related facts in one Short, each with a line of context",
+    "Hook in the first seconds with a concrete fact, then pay it off quickly"
    ],
    "flop_patterns": [
-    "Identical 'did you know' opener and stock photo on every upload, which risks YouTube's inauthentic-content policy",
-    "Covering many unrelated subjects from day one",
-    "Single-fact videos with no context beat, which earn views but few subscribers",
-    "Relying on Shorts views alone, since Shorts RPM is typically under $1 per 1,000 views"
+    "Undifferentiated repurposed or AI-generated clips on a new channel with no hook, averaging low double-digit to few-hundred views in case studies",
+    "Broad low-interest niches such as general education/language content, which sat well below science and history in the vidio.ai data",
+    "Posting the same videos to YouTube Shorts and expecting Reels-level reach, based on one creator's 33-day comparison"
    ],
    "hooks": [
-    "Three sleep facts, one genuinely strange.",
-    "This history fact sounds fake. It's real.",
-    "Your brain does this while you sleep.",
-    "Three space facts, linked by one idea.",
-    "Wait for the last fact in this set."
+    "One fact that sounds fake, explained in 30s",
+    "This history fact sounds made up. It isn't.",
+    "Three space facts that break your brain",
+    "Most people get this science fact wrong",
+    "Your everyday object has a secret, explained fast"
    ],
    "plan": [
-    "Mon: Three sleep facts on one theme, bold text on each, 30-45 seconds",
-    "Tue: One history fact that sounds fake, with a source card at the end",
-    "Wed: Three space facts linked by one idea, with a closing question for comments",
-    "Thu: Curiosity-gap reveal about an everyday object, with a one-line context beat",
-    "Fri: Three science facts in a new visual style to test repetition risk",
-    "Sat: Series episode 1 with the same template and a different topic",
-    "Sun: Review which sets got the most rewatches and repeat the top format"
+    "Mon: Space fact that sounds fake, explained through its mechanism with big captions",
+    "Tue: Three history facts in one Short, each with one line of context",
+    "Wed: Science myth versus the actual mechanism, one fact only",
+    "Thu: Strange everyday object and the reason behind it, under 30 seconds",
+    "Fri: Did-you-know set of three related facts on the ocean",
+    "Sat: Rewatch-bait history moment with a payoff at the end",
+    "Sun: Recap of this week's best fact, reposted as a Reel with a different hook"
    ]
   },
   "AI and tech tips": {
-   "channels": [
-    {
-     "name": "Explainer Chris",
-     "platform": "YouTube",
-     "url": "not found in search results",
-     "size": "~69.5K subs",
-     "why_it_works": "Tech channel launched March 2026 averaging roughly twice its subscriber count in views per recent video; faceless status unverified."
-    },
-    {
-     "name": "Eero Alvar",
-     "platform": "YouTube",
-     "url": "not found in search results",
-     "size": "~21.3K subs",
-     "why_it_works": "Tech channel launched March 2026 averaging roughly five times its subscriber count in views per recent video; faceless status unverified."
-    },
-    {
-     "name": "digital.srf",
-     "platform": "Instagram (inferred)",
-     "url": "@digital.srf",
-     "size": "~23K followers",
-     "why_it_works": "A faceless static text-card reel with an animated quote overlay reached 178K views, about 7.7x its follower count."
-    }
-   ],
+   "channels": [],
    "winning_patterns": [
-    "Text-card hook: one quote or claim on a plain image with animated overlay and no face",
-    "Tutorial-promise opener followed by a screen-recorded walkthrough",
-    "Picture-first opening frame, A/B tested against a talking-first opening",
-    "Specific number or counter-intuitive claim in the first 2 seconds"
+    "Story-led Short built around one famous tech name or event (single n=37 test, unverified at scale)",
+    "Under-50-second vertical Short with one clear AI tip (45-50s median beat 51-58s in one test)",
+    "Real voice delivering one tip in your own words, mixed with on-screen text",
+    "Text-on-screen numbered list of 3-5 AI tools or prompts",
+    "Curiosity-gap or contrarian hook with a specific number in the first 2 seconds"
    ],
    "flop_patterns": [
-    "Generic AI voice presets with no editorial layer",
-    "Generic stock footage that looks like every other channel",
-    "Unreviewed 100% AI-generated content",
-    "Hooks not paid off by second 5",
-    "Reels that try to make two points at once",
-    "Topics chosen without checking what people search for"
+    "Default TikTok or robotic TTS voice, which signals low effort",
+    "Copying viral scripts word for word or repeating one format every video",
+    "51-58 second Shorts in the one test that compared lengths",
+    "Weak or slow opening that gives no reason to stay past the first seconds"
    ],
    "hooks": [
-    "Your AI prompt is missing one detail.",
-    "Stop asking AI for vague answers.",
-    "Watch this fix in 30 seconds.",
-    "The wrong thing to paste into ChatGPT.",
-    "One AI setting worth checking today."
+    "Fix this one AI prompt habit today.",
+    "Three AI tools I'd test before paying anyone.",
+    "Why your AI replies sound generic. Quick fix.",
+    "I'd skip this AI feature. Here's why.",
+    "Stop prompting like that. Try this instead."
    ],
    "plan": [
-    "Monday: text-card reel on the single missing detail in AI prompts, animated quote overlay, no face.",
-    "Tuesday: 30-second screen recording fixing one spreadsheet formula with an AI assistant.",
-    "Wednesday: same tip posted twice, once picture-first and once talking-first, to test the opening frame.",
-    "Thursday: reveal-style short on the wrong thing to paste into ChatGPT, payoff at second 15.",
-    "Friday: tutorial-promise opener followed by a screen recording of one AI setting.",
-    "Saturday: text-card comparison of two AI tools, one consistent AI voice across the week.",
-    "Sunday: myth-busting 'stop asking AI for X' short with the fix delivered in the final five seconds."
+    "Story Short on a famous tech leader's AI move, under 50 seconds",
+    "Text-list Short: 3 free AI tools for daily work",
+    "Contrarian Short: why you should stop using AI for one common task",
+    "Specific-number Short: I tested 5 AI writing tools, here's the winner",
+    "Real-voice Short: one AI tip delivered in your own words with captions",
+    "Screen-recorded demo of one AI tool, 45-50 seconds, bold on-screen steps",
+    "Slideshow of 6 ChatGPT prompts with text overlays, saved for later"
    ]
   },
   "money and life hacks": {
-   "channels": [],
-   "winning_patterns": [
-    "Post faceless Shorts at high frequency to give more videos a chance to break out (source: freeaivideogenerator.substack.com/p/how-to-make-money-on-youtube-shorts)",
-    "Use Shorts to feed traffic to a long-form video that earns revenue (source: chillframe.com/blog/faceless-youtube-shorts)",
-    "Build psychology-facts or life-hack videos from text overlays and stock footage (source: fluxnote.io/guides/youtube-shorts-monetization-faceless-channel)",
-    "Make edits that invite rewatches, such as loopable visuals or cliffhangers (source: factswings.com/youtube-faceless-shorts/)",
-    "Run 3-5 video series so viewers come back (source: factswings.com/youtube-faceless-shorts/)",
-    "Narrate a life hack over trending audio in a Reel (source: digitalbizplr.com/blogs/learn/how-to-grow-instagram-tiktok-without-showing-face)"
+   "channels": [
+    {
+     "name": "Willie Finance",
+     "platform": "YouTube",
+     "url": "https://www.youtube.com/@Willie_Finance",
+     "size": "~25.3K subs (approx., directory snapshot)",
+     "why_it_works": "Animated 'your life if' money scenarios with a systemic angle reportedly produced 475K-view hits on a channel of about 25K subscribers."
+    }
    ],
-   "flop_patterns": [],
+   "winning_patterns": [
+    "'What if / your life if' money scenario, animated, with a single clear takeaway, posted 1-2 times a week",
+    "Counterintuitive money claim as the hook, then a short explanation",
+    "Time-promise hack demo: state the duration in the hook, then show the steps on screen",
+    "Problem, then simple fix, then result, for life hacks",
+    "Save-worthy finance tip with text overlays so viewers bookmark it",
+    "Pinned comment or comment-keyword CTA that points to a longer video or free template"
+   ],
+   "flop_patterns": [
+    "Generic motivation quotes, meme compilations, and unstructured top-10 lists",
+    "Stock footage that looks like every other channel, or a generic AI voice over stock clips (demonetization risk)",
+    "TikTok videos under one minute, which do not qualify for creator rewards",
+    "Productivity hack fatigue: low-like planner videos next to high-like timeblocking videos",
+    "Going dormant: an under-100K channel that stops posting stops growing"
+   ],
    "hooks": [
-    "Three money leaks hiding in your phone",
-    "Do this before your next paycheck lands",
-    "Nobody mentions this about cancelling subscriptions",
-    "Spot the hidden fee in ten seconds",
-    "Part 1: the grocery trick I wish I knew"
+    "What if your paycheck stopped next month?",
+    "The savings habit that might be costing you.",
+    "Focus fix in 20 seconds. Try it now.",
+    "Your bills, one fix, under 30 seconds.",
+    "Save this before your next paycheck hits."
    ],
    "plan": [
-    "Monday: three phone subscriptions quietly billing you, text overlay over stock footage",
-    "Tuesday: loopable 15-second grocery-receipt hack with a cliffhanger ending",
-    "Wednesday: Part 1 of a 3-part bill-negotiation series",
-    "Thursday: narrated life hack over trending audio as a Reel",
-    "Friday: hidden-fee quiz with the answer in the last second",
-    "Saturday: Part 2 of the series, linking to the long-form video",
-    "Sunday: weekly recap of the best money tip, formatted as a list"
+    "Mon: 'What if you got a 10% raise and nothing changed?' as an animated scenario Reel.",
+    "Tue: 20-second timeblocking demo with on-screen text, screen recording only.",
+    "Wed: Counterintuitive savings myth, with a pinned comment linking to the long-form video.",
+    "Thu: Problem, fix, result: cancel forgotten subscriptions in one step.",
+    "Fri: Save-worthy checklist of three bill-day habits, text overlays only.",
+    "Sat: 'Your life if...' scenario about a long car loan, animated, with one takeaway.",
+    "Sun: Comment-keyword CTA (e.g., 'BUDGET') for a free budget sheet, tied to a finance tip."
    ]
   },
   "motivation": {
    "channels": [],
    "winning_patterns": [
-    "Contrarian 'stop doing X if you want Y' hook placed in the first 2 seconds of a short text-over-footage Reel",
-    "Tension-first opener that names a feeling the viewer already has, followed by a concrete, specific image",
-    "Short (roughly 10-second) Reel with bold overlay text over stock or B-roll footage",
-    "Themed, numbered series built from one long-form script cut into 2–3 Shorts",
-    "Save-worthy quote or lesson lines, tracked by saves and shares rather than raw views"
+    "Contrarian one-line hook that reframes motivation as a habit or system (single-creator case, not verified channel data)",
+    "Short reflective one-liner in bold text over minimal visuals, under 10 seconds (single-creator case)",
+    "Title/hook formula: [ACTION] + motivational speech framing (format reference from a 5M-subscriber channel, outside size band)"
    ],
    "flop_patterns": [
-    "Views without subscribers caused by a vague channel promise",
-    "Reliance on famous speeches, movie clips, or near-identical templates, which creates reuse and monetization risk",
-    "Generic stock footage that makes the page look like every other motivation account",
-    "Posting volume without a clear hook, where early reels sit under 200 views",
-    "Dormant or irregular posting, as with Stoicism Everyday"
+    "Generic motivation quotes with no hook in the first 2 seconds",
+    "Fully automated AI-run Shorts with no human review",
+    "Posting volume without testing hooks, since most early reels stayed under 200 views"
    ],
    "hooks": [
-    "Stop waiting for motivation if you want results.",
-    "Your goals have no rescue team.",
-    "You woke up tired. Do it anyway.",
-    "Everyone wants discipline. Few build it daily.",
-    "Nobody will hand you the 5am alarm."
+    "Motivation fades by Tuesday. Systems don't.",
+    "Feeling ready is overrated. Move anyway.",
+    "Your routine already picked next year's result.",
+    "Pick one habit. Do it while tired.",
+    "Every skipped rep compounds against you."
    ],
    "plan": [
-    "Mon: 'Stop waiting for motivation' hook over cinematic B-roll, under 10 seconds.",
-    "Tue: First installment of a numbered 'Discipline Dispatch' series.",
-    "Wed: 'Your goals have no rescue team' tension opener with a concrete 5am image.",
-    "Thu: Save-worthy quote card cut into a Reel with a 'save this for the bad day' line.",
-    "Fri: Cut one 3-minute original script into three Shorts.",
-    "Sat: Scene-based short showing a specific morning you wanted to skip.",
-    "Sun: 'Everyone does X. Here's what I do instead' contrarian short with one lesson."
+    "Monday: Contrarian myth reel, 'Motivation fades by Tuesday,' bold text over stock gym b-roll.",
+    "Tuesday: One-line reflection reel on habits, text only over slow b-roll, under 10 seconds.",
+    "Wednesday: 'Pick one habit. Do it while tired' explainer with three text-on-screen steps.",
+    "Thursday: 'Feeling ready is overrated' myth-bust with a before/after action clip.",
+    "Friday: Discipline vs motivation split-screen text reel with a single closing line.",
+    "Saturday: Story-beat reel: one failed week, one fix, one lesson, under 30 seconds.",
+    "Sunday: Weekly reset reel listing one habit to keep, one to drop, with a save-worthy CTA."
    ]
   }
  }
