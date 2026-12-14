@@ -1,5 +1,5 @@
 {
- "date": "2026-12-10",
+ "date": "2026-12-14",
  "measure": "likes + 2x comments",
  "median": 0,
  "best": [
@@ -11,6 +11,13 @@
    "link": "https://www.instagram.com/reel/Dgbzmxks_67/"
   },
   {
+   "hook": "Quiet minds make clear choices.",
+   "topic": "aesthetic clips",
+   "format": "reel: aesthetic",
+   "score": 5,
+   "link": "https://www.instagram.com/reel/DgxwAFNORuf/"
+  },
+  {
    "hook": "Adopt the pace of nature: her secret is patience. — Ralph Waldo Emerson",
    "topic": "aesthetic clips",
    "format": "reel: aesthetic",
@@ -18,46 +25,39 @@
    "link": "https://www.instagram.com/reel/DgsmdzFB84P/"
   },
   {
-   "hook": "One of these facts is FAKE. Can you spot it?",
-   "topic": "surprising facts",
-   "format": "reel: spot the fake",
-   "score": 3,
-   "link": "https://www.instagram.com/reel/DgeHtT0ypgm/"
-  },
-  {
-   "hook": "Quiet minds make clear choices.",
-   "topic": "aesthetic clips",
-   "format": "reel: aesthetic",
-   "score": 2,
-   "link": "https://www.instagram.com/reel/DgxwAFNORuf/"
-  },
-  {
    "hook": "Nvidia sold this as a 4GB card. Only 3.5GB runs fast.",
    "topic": "surprising facts",
    "format": "reel + hook clip",
    "score": 2,
    "link": "https://www.instagram.com/reel/DgsaPy3ojy7/"
+  },
+  {
+   "hook": "Everything you want... is one step outside the circle.",
+   "topic": "motivation",
+   "format": "reel: sketch",
+   "score": 1,
+   "link": "https://www.instagram.com/reel/Dg6OaZKQMtS/"
   }
  ],
  "part2": {
-  "hook": "Today's top 3 world stories in 30 seconds.",
-  "topic": "news",
-  "score": 6
+  "hook": "Nvidia sold this as a 4GB card. Only 3.5GB runs fast.",
+  "topic": "surprising facts",
+  "score": 2
  },
  "repeat": [
-  "Open with a specific, checkable claim or number (\"3 stories in 30 seconds\", \"4GB card, only 3.5GB runs fast\"). The best hooks promise something concrete that the viewer can verify.",
-  "Use an explicit challenge or open loop, like \"Can you spot it?\" on the spot-the-fake reel. The viewer has a reason to stay and answer.",
-  "Make the hook self-contained so it makes sense without context. The worst hooks lean on unseen referents (\"That quick check...\") or are cut off mid-list (\"...a milita\"). News alone doesn't separate best from worst, since news appears in both, so clarity of the hook is what differs."
+  "Open with one specific, concrete payoff: a number, a time promise, or a single fact (\"in 30 seconds\", \"3.5GB runs fast\"). Every best hook does this; the zeros promise vague value or stack several ideas.",
+  "Keep the hook to one short, evocative line, often quotable or poetic, and pair it with a visual format (aesthetic, sketch, or hook clip). The top two are both short aesthetic lines.",
+  "Use a clear contrast or surprise that makes the viewer want the reveal (\"Only 3.5GB runs fast\", \"one step outside the circle\"). The worst hooks state a topic or ask a generic question with no tension."
  ],
  "drop": [
-  "Cramming several items into one hook. The worst news captions list multiple stories with no clear promise and get cut off.",
-  "Generic imperatives and vague questions with no payoff, like \"Search Google like a pro.\" or \"Why can't you focus...?\" Nothing specific is promised."
+  "Multi-topic news hooks that cram several stories into one long line. The worst news reels list three or more items without a time promise, and the best news hook is a single clear promise.",
+  "Generic tip or question hooks with no specific payoff (\"Search Google like a pro.\", \"Why can't you focus after switching tasks?\")."
  ],
  "ideas": [
-  "\"One of these 3 AI tools is a scam. Can you spot it?\" in spot-the-fake format, built on the \"One of these facts is FAKE\" reel.",
-  "\"This phone spec sounds like X, but only Y actually works.\" as a reel + hook clip, built on the Nvidia 4GB/3.5GB reel.",
-  "\"Today's top 2 tech stories in 20 seconds.\" as a fixed-count, fixed-length news reel, built on the \"Today's top 3 world stories in 30 seconds\" reel.",
-  "\"Quiet minds make clear choices. Here's a 25-minute focus block that works.\" as an aesthetic reel with one concrete tip, built on the \"Quiet minds make clear choices\" reel.",
-  "\"Emerson said adopt the pace of nature. Here are 3 ways to do it.\" as an aesthetic quote reel with a numbered payoff, built on the Emerson quote reel."
+  "Top 3 science stories this week in 30 seconds (built on the news reel \"Today's top 3 world stories in 30 seconds.\").",
+  "One quiet line about making decisions over slow nature footage (built on \"Quiet minds make clear choices.\").",
+  "A short patience quote over a single slow visual, with a one-line takeaway (built on the Emerson aesthetic reel).",
+  "Your gadget's headline spec hides one number that changes everything (built on \"Nvidia sold this as a 4GB card. Only 3.5GB runs fast.\").",
+  "Your comfort zone has one exit, and it's the step you keep skipping (built on the sketch reel \"Everything you want... is one step outside the circle.\")."
  ]
 }

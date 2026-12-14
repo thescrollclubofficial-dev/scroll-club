@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-10",
+ "updated": "2026-12-14",
  "followers": 2,
  "history": [
   {
@@ -37,14 +37,26 @@
    },
    "followers": 2,
    "posts": 41
+  },
+  {
+   "date": "2026-12-14",
+   "weights": {
+    "surprising facts": 1.05,
+    "AI and tech tips": 0.68,
+    "money and life hacks": 0.76,
+    "motivation": 0.88,
+    "aesthetic clips": 1.52
+   },
+   "followers": 2,
+   "posts": 37
   }
  ],
  "insights": false,
  "weights": {
-  "surprising facts": 1.5,
-  "AI and tech tips": 0.85,
+  "surprising facts": 1.05,
+  "AI and tech tips": 0.68,
   "money and life hacks": 0.76,
-  "motivation": 0.85,
-  "aesthetic clips": 1.03
+  "motivation": 0.88,
+  "aesthetic clips": 1.52
  }
 }
