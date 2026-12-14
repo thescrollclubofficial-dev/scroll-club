@@ -6,6 +6,9 @@ Needs three secrets (get them once with `python youtube_auth.py`, see SETUP.md):
   YT_REFRESH_TOKEN   - long-lived refresh token for your YouTube channel
 
 Optional:
+  YT_SEO      - true (default): with ANTHROPIC_API_KEY set, a "YouTube SEO expert"
+                role writes a searchable title, description intro and tags. false = use
+                the Instagram hook as the title.
   YT_PRIVACY  - private (default), unlisted or public.
                 Google keeps uploads from unaudited apps private no matter what,
                 so start with private and press "Publish" in YouTube Studio.
@@ -60,6 +63,18 @@ def metadata(caption, topic=None):
         "Follow @thescrollclub.official", "Subscribe to The Scroll Club")
     description = body + "\n\nInstagram: @thescrollclub.official\n#Shorts"
     tags = sorted(set(re.findall(r"#(\w+)", caption)))[:15]
+    # Strategy 34: YouTube SEO role writes a searchable title + intro (Claude key only).
+    s = None
+    if os.environ.get("YT_SEO", "true").strip().lower() != "false":
+        from . import roles
+        s = roles.seo(caption, topic)
+    if s:
+        title = re.sub(r"[<>]", "", s["title"])[: 100 - len(tail)].rstrip() + tail
+        description = re.sub(r"[<>]", "", s["intro"]) + "\n\n" + description
+        tags = (s["tags"] + [t for t in tags if t not in s["tags"]])[:15]
+        while len(",".join(tags)) > 450:  # YouTube caps tags at 500 characters
+            tags.pop()
+        print(f"[youtube] SEO title: {title}")
     return {"snippet": {"title": title, "description": description[:5000], "tags": tags,
                         "categoryId": CATEGORY.get(topic or "", "24")},
             "status": {"privacyStatus": os.environ.get("YT_PRIVACY", "private").strip() or "private",
