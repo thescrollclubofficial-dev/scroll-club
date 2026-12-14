@@ -5,6 +5,8 @@ retention-editor role to it, and gives carousels the same second pass.
 
 Viral-score loop in EDITOR from @cookin.code (posts scored before posting, 85+ goes
 viral, under 70 gets swiped); numbers-as-words rule from @savirsuda's script prompt.
+YouTube SEO role (strategy 34) from @thesanskaarsingh's "Act as a YouTube SEO
+expert..." prompt: Shorts get a searchable title + description instead of the IG hook.
 Promise check from @scottsmithyta (viewers who leave early were promised something
 the video didn't show soon enough).
 From saved posts by @iknowig ("Act as a scroll-stopping copywriter...", "Act as a
@@ -50,6 +52,44 @@ EDITOR = (
     "the hook promised. If the reel never delivers what the hook says, change the hook "
     "to match the reel, not the facts to match the hook. Do not include the score in "
     "the JSON.")
+
+SEO = (
+    "Act as a YouTube SEO expert for a faceless Shorts channel. You write titles people "
+    "would type into YouTube search: the main keyword in the first four words, curiosity "
+    "after it, no clickbait the video doesn't deliver, no ALL CAPS sentences, no emojis. "
+    "Only use facts that are in the caption you are given.")
+
+SEO_TASK = """Here is the Instagram caption of a Short we are uploading to YouTube
+(topic: {topic}):
+
+{caption}
+
+Return ONLY JSON: {{"title": "...", "intro": "...", "tags": ["...", ...]}}
+- title: 40-70 characters, main search keyword first, no hashtags.
+- intro: 2 sentences (max 220 characters) for the top of the description, naturally
+  using the keyword and one related phrase people search.
+- tags: 8 to 12 short search phrases, lowercase, no # sign."""
+
+
+def seo(caption, topic=None):
+    """YouTube title/intro/tags from the SEO role. Returns None (keep the IG-style
+    metadata) without a key, on any error, or if the answer breaks the limits."""
+    from . import writer
+    try:
+        out = writer._claude(SEO_TASK.format(topic=topic or "general", caption=caption[:1500]),
+                             system=SEO)
+    except Exception as e:
+        print(f"[roles] SEO pass failed ({e}); using the caption hook")
+        return None
+    if not isinstance(out, dict):
+        return None
+    title = str(out.get("title", "")).replace("#", "").strip()
+    intro = str(out.get("intro", "")).strip()
+    tags = [str(t).lstrip("#").strip() for t in out.get("tags", []) if str(t).strip()]
+    if not (15 <= len(title) <= 80) or len(intro) > 400:
+        return None
+    return {"title": title, "intro": intro, "tags": tags[:12]}
+
 
 EDIT_TASK = """Here is a draft {kind} as JSON:
 
