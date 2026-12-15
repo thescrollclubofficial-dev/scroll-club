@@ -7,7 +7,8 @@ Viral-score loop in EDITOR from @cookin.code (posts scored before posting, 85+ g
 viral, under 70 gets swiped); numbers-as-words rule from @savirsuda's script prompt.
 YouTube SEO role (strategy 34) from @thesanskaarsingh's "Act as a YouTube SEO
 expert..." prompt: Shorts get a searchable title + description instead of the IG hook;
-4 title checks from @scottsmithai (clear in 1 second, number/hard detail, curious, <60).
+4 title checks from @scottsmithai (clear in 1 second, number/hard detail, curious, <60);
+"write for strangers" rule from @quentin_aimarketing.
 Promise check from @scottsmithyta (viewers who leave early were promised something
 the video didn't show soon enough).
 From saved posts by @iknowig ("Act as a scroll-stopping copywriter...", "Act as a
@@ -28,7 +29,10 @@ WRITER = (
     "this way beats the usual way), never a topic label like 'The psychology of...'. "
     "Accuracy beats drama: never trade a true fact for a better hook. In spoken "
     "'voice' lines, write numbers as words (twenty-four, not 24) so the narrator "
-    "reads them right; on-screen text keeps digits.")
+    "reads them right; on-screen text keeps digits. Write for strangers: the viewer "
+    "does not follow us, does not trust us yet, decides in one second whether to stay "
+    "and does not know any jargon, so clarity beats authority. Keep one question open "
+    "until the last beat and give a reason to watch again.")
 
 CAROUSEL = (
     "Act as a faceless content producer who has built three Instagram accounts past "
