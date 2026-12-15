@@ -5,6 +5,10 @@ Every 12 hours (workflow trends.yml):
      - YouTube: the most-viewed Shorts of the last 2 days + YouTube's trending chart
        (needs the free secret YT_API_KEY; see SETUP.md "Trending remakes").
      - Google Trends: today's top searches (no key needed, always on).
+     - Instagram Reels + TikTok: Claude searches the web for this week's viral reel
+       trends (formats, memes, challenges, sounds, topics everyone is copying), because
+       the Instagram API can't read what's trending (added Dec 15: the user kept
+       seeing trends on their feed that our reels never touched).
   2. Claude picks ONE trend that fits The Scroll Club (facts, AI/tech, money,
      motivation, world news) and is safe to cover, then writes a brand-new script
      about it. It copies the TOPIC and the hook pattern, never the other video's
@@ -90,8 +94,71 @@ def google_trends(geo=REGION, n=20):
     return out[:n]
 
 
+REEL_TRENDS_PROMPT = """Today is {today}. Search the web for what is going viral on Instagram
+Reels and TikTok RIGHT NOW (this week, published in the last 7 days): the trend
+formats, meme templates, challenges, viral sounds and topics that lots of creators
+are copying at the moment. Good places: weekly Instagram/TikTok trend roundups
+(Later, Hootsuite, Buffer, Sprout Social, Social Media Today, TikTok Creative Center,
+Instagram's own @creators trend posts), and news about what is blowing up online.
+
+Only list trends that are clearly from the last 7 days; skip anything older, any
+evergreen advice ("post consistently"), and anything about deaths, crimes, politics,
+gossip about private people, sexual content or betting.
+
+Return ONLY JSON:
+{{"trends": [{{"name": "the trend in 2-6 words",
+              "what": "one line: what people are doing in these reels / the format",
+              "why_viral": "one line: why it's taking off",
+              "first_seen": "date or 'this week'",
+              "source": "site name"}}, ... 5 to 10 trends, most viral first]}}"""
+
+
+def reel_trends(n=10):
+    """This week's viral Instagram Reels / TikTok trends, found by Claude with web search.
+    Needs ANTHROPIC_API_KEY; returns [] on any problem so the other sources still work."""
+    key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    if not key:
+        return []
+    from . import writer
+    body = {"model": os.environ.get("TREND_SEARCH_MODEL", writer.MODEL), "max_tokens": 16000,
+            "output_config": {"effort": "low"},
+            "tools": [{"type": "web_search_20260318", "name": "web_search", "max_uses": 6}],
+            "messages": [{"role": "user", "content": REEL_TRENDS_PROMPT.format(
+                today=dt.date.today().strftime("%A %d %B %Y"))}]}
+    headers = {"x-api-key": key, "anthropic-version": "2023-06-01",
+               "content-type": "application/json"}
+    data = None
+    for _ in range(3):  # web search can pause a long turn; send it back to continue
+        r = requests.post("https://api.anthropic.com/v1/messages", headers=headers,
+                          json=body, timeout=300)
+        r.raise_for_status()
+        data = r.json()
+        if data.get("stop_reason") != "pause_turn":
+            break
+        body["messages"] = body["messages"][:1] + [
+            {"role": "assistant", "content": data["content"]}]
+    text = "".join(b.get("text", "") for b in data["content"] if b.get("type") == "text")
+    m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        raise ValueError(f"no JSON in reply (stop_reason={data.get('stop_reason')})")
+    out = []
+    for t in json.loads(m.group(0)).get("trends", [])[:n]:
+        if t.get("name"):
+            out.append({"source": "Instagram/TikTok trend", "title": t["name"][:80],
+                        "what": t.get("what", "")[:200], "why": t.get("why_viral", "")[:160],
+                        "seen": t.get("first_seen", ""), "site": t.get("source", "")})
+    return out
+
+
 def collect():
     items, notes = [], []
+    if os.environ.get("REEL_TRENDS", "true").lower() != "false":
+        try:
+            found = reel_trends()
+            items += found
+            notes.append(f"Instagram/TikTok: {len(found)} trends from this week's web search")
+        except Exception as e:
+            notes.append(f"Instagram/TikTok web search: {e}")
     key = os.environ.get("YT_API_KEY", "").strip()
     if key:
         try:
@@ -126,7 +193,8 @@ def _remember(entry):
 
 
 # ------------------------------------------------------------------ writer
-PROMPT = """Here is what is going viral right now (YouTube Shorts and Google searches):
+PROMPT = """Here is what is going viral right now (Instagram Reels / TikTok this week,
+YouTube Shorts and Google searches):
 
 {items}
 
@@ -134,9 +202,20 @@ Already covered recently (pick something different): {used}
 
 Pick ONE trend that fits a faceless Instagram/YouTube page called "The Scroll Club",
 whose topics are: surprising facts, AI and tech tips, money and life hacks,
-motivation, world news. Prefer trends that many people are curious about and where
-you can add a genuinely interesting, ACCURATE angle (the science behind it, the
-history, the numbers, the lesson, the how-to).
+motivation, world news.
+
+How to pick (the owner complained our "trend" reels aren't the trends people
+actually see on their feed, so follow this order):
+1. FIRST choice: an item marked VIRAL ON INSTAGRAM/TIKTOK THIS WEEK. Jump on the
+   trend itself: use its format / meme structure / challenge (e.g. its "POV:",
+   "tell me without telling me", list or reveal pattern) with our own facts, tips
+   or lesson, so viewers instantly recognise the trend they keep seeing.
+2. Otherwise a topic that shows up in more than one source (a Google search spike
+   that is also on YouTube Shorts), or a fresh Google search spike with news.
+3. Only last: a single random YouTube Short. Never pick an evergreen theme
+   (e.g. "discipline vs motivation") just because one old video has many views.
+Add a genuinely interesting, ACCURATE angle (the science, history, numbers,
+lesson or how-to).
 
 Skip: deaths, crimes, disasters, violence, elections and party politics, gossip
 or claims about private people, anything sexual, betting, medical advice, and
@@ -153,6 +232,7 @@ Then write a 10-15 second reel about it.
 Return ONLY JSON:
 {{"trend": "the trend in 2-5 words",
   "why": "one line: which item(s) above it comes from",
+  "format": "one line: the trend's format you are copying (or 'topic only')",
   "footage": "2-3 plain words to search stock video for the background: something filmable, never a brand, logo or person (e.g. stock market screen, rainy city street)",
   "topic": one of {topics},
   "hook": "on-screen + spoken hook, max 8 words, makes clear it's what everyone's talking about",
@@ -165,7 +245,11 @@ Total spoken words across hook+beats: 30-40."""
 def _listing(items):
     lines = []
     for i in items:
-        if i["source"] == "YouTube Shorts":
+        if i["source"] == "Instagram/TikTok trend":
+            lines.append(f"- [VIRAL ON INSTAGRAM/TIKTOK THIS WEEK, {i.get('seen') or 'recent'}, "
+                         f"{i.get('site') or 'web'}] {i['title']}: {i.get('what', '')}"
+                         f" (why: {i.get('why', '')})")
+        elif i["source"] == "YouTube Shorts":
             tags = f" [tags: {', '.join(i['tags'])}]" if i.get("tags") else ""
             lines.append(f"- [YouTube Short, {i['views']:,} views] {i['title']}{tags}")
         else:
