@@ -96,6 +96,13 @@ def _review(data, topic):
         better = _claude(REVIEW_PROMPT.format(topic=topic, draft=json.dumps(data, indent=1)),
                          system=roles.EDITOR)
         if better and better.get("hook") and better.get("beats"):
+            # Strategy 35: the editor must not make the hook worse (hookscore.py).
+            from . import hookscore
+            old_s, new_s = hookscore.score(data.get("hook", "")), hookscore.score(better["hook"])
+            print(f"[writer] hook score {old_s:.0f} -> {new_s:.0f}")
+            if data.get("hook") and new_s < old_s - 10:
+                print("[writer] keeping the first hook (it scored higher)")
+                better["hook"] = data["hook"]
             return better
     except Exception as e:
         print(f"[writer] review pass skipped ({e})")
