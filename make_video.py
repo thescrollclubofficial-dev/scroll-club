@@ -115,8 +115,8 @@ def main():
         print(f"[plan] format cycle: {fmt} (time #{n + 1})")
     print(f"[plan] slot={args.slot} topic={pillar}")
     os.makedirs(OUT, exist_ok=True)
-    if pillar.lower() in ("cartoon", "cartoons"):  # just today's cartoon Reel
-        cartoon_reel(args, force=True)
+    if pillar.lower() in ("cartoon", "cartoons", "cartoon new"):  # just today's cartoon Reel
+        cartoon_reel(args, force=True, fresh=pillar.lower() == "cartoon new")
         return
     from scroll_club import depth
     if pillar.lower() in ("scale zoom", "zoom"):
@@ -180,7 +180,7 @@ def main():
         cartoon_reel(args)
 
 
-def cartoon_reel(args, force=False):
+def cartoon_reel(args, force=False, fresh=False):
     """Strategy 37 (user 16 Dec: "every day"): today's code-drawn cartoon moral story.
     Turn off with repo variable CARTOONS=false."""
     from scroll_club import cartoon
@@ -188,7 +188,7 @@ def cartoon_reel(args, force=False):
     if not force and (day < cartoon.START or os.environ.get("CARTOONS", "").strip().lower() == "false"):
         return
     try:
-        made = cartoon.daily(OUT, n=max(0, (day - cartoon.START).days))
+        made = cartoon.daily(OUT, n=max(0, (day - cartoon.START).days), fresh=fresh)
         if not made:
             return
         video, caption, sheet = made
