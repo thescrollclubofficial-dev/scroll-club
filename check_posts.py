@@ -60,7 +60,8 @@ NEWS_STORY_START = dt.date(2026, 12, 13)  # make_video.py: the morning news is a
 def expected(day):
     """Slots for one day: (label, hour, kind, how many, story?, youtube?)."""
     parable = PARABLE_START <= day < CYCLE_START and day.toordinal() % 4 == 2
-    cartoon = day >= CARTOON_START and os.environ.get("CARTOONS", "").strip().lower() != "false"
+    cartoon = (day >= CARTOON_START and os.environ.get("CARTOONS", "").strip().lower() != "false"
+               and os.environ.get("HAS_AI_KEY", "").strip().lower() == "true")  # AI story Reel needs the OpenRouter key
     sketch = day >= SKETCH_START and day.weekday() in (1, 4)
     slots = [("8 AM news Reel", 8, "REEL", 1, True, True)] if day < NEWS_STORY_START else []
     carousels = day < CAROUSELS_OFF or os.environ.get("CAROUSELS", "").strip().lower() == "true"
