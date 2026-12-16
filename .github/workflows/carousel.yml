@@ -2,6 +2,8 @@ name: Daily Scroll Club carousel
 
 on:
   schedule:
+    # Carousels are OFF unless repo variable CAROUSELS=true (user, 16 Dec); the 4 PM run then
+    # only posts the Tue/Fri sketch image. Manual runs still work.
     - cron: "0 22 * * *"  # 4 PM Central (UTC-6): list carousel
     - cron: "7 16 * * *"  # 10:07 AM Central: story carousel (strategy 36, from 16 Dec)
   workflow_dispatch:
@@ -110,6 +112,7 @@ jobs:
           SLOT: ${{ steps.day.outputs.slot }}
           AUTO_POST: ${{ vars.AUTO_POST }}
           AUTO_STORY: ${{ vars.AUTO_STORY }}  # also share each post to the Story
+          CAROUSELS: ${{ vars.CAROUSELS }}  # user 16 Dec: "stop all carousels"; set to true to bring them back
         run: |
           POSTED=""
           ARGS=(--reel --slot "$SLOT")
@@ -124,6 +127,18 @@ jobs:
           fi
           if [ "$POST_STATIC" = "true" ]; then ARGS+=(--post-static); fi
           if [ "$POST_REEL" = "true" ]; then ARGS+=(--post-reel); fi
+          if [ "$AUTO_RUN" = "true" ] && [ "$CAROUSELS" != "true" ]; then
+            # Carousels are off (user, 16 Dec). The Tue/Fri sketch image still goes out at 4 PM.
+            DOW=$(date +%u)
+            if [ "$SLOT" = "afternoon" ] && { [ "$DOW" = 2 ] || [ "$DOW" = 5 ]; }; then
+              echo "::notice::Carousels are off (repo variable CAROUSELS is not true): posting only the Tue/Fri sketch image."
+              ARGS=(--style sketch --reel)
+              if [ -n "$POSTED" ]; then ARGS+=(--post); fi
+            else
+              echo "::notice::Carousels are off (repo variable CAROUSELS is not true): nothing to post."
+              exit 0
+            fi
+          fi
           python make_carousel.py "${ARGS[@]}"
           if [ -n "$POSTED" ]; then mkdir -p .posted && echo done > .posted/done; fi
       - uses: actions/cache/save@v4
