@@ -331,12 +331,12 @@ def _posted(title):
     return bool(t) and any(t in (p.get("caption") or "").lower() for p in history.posts())
 
 
-def pick(n):
+def pick(n, fresh=False):
     """Today's cartoon: the hand-drawn bank first, then the parables, then new fables Claude
     chooses. Skips anything already posted. Returns a cartoon dict or None."""
     from . import story
     from .cartoon_bank import CARTOONS
-    for c in CARTOONS:
+    for c in ([] if fresh else CARTOONS):  # fresh=True: test a new Claude drawing
         if not _posted(c["title"]):
             return c
     parables = [p for p in story.PARABLES if p[4] != "elephant"]
@@ -371,9 +371,9 @@ def caption(c):
     return "\n\n".join(l for l in lines if l)
 
 
-def daily(out_dir, n=0):
+def daily(out_dir, n=0, fresh=False):
     """Make today's cartoon Reel. Returns (video, caption, sheet) or None."""
-    c = pick(n)
+    c = pick(n, fresh)
     if not c:
         print("::warning::No cartoon today (Claude couldn't draw a good one).")
         return None
