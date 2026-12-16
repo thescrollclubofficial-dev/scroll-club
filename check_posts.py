@@ -5,6 +5,7 @@ schedule:
   8 AM   news Story only      (from 13 Dec; before that a news Reel + Story + YouTube Short)
   12 PM  topic Reel           (+ Story + YouTube Short)
          parable Reel, 1 day in 4 from 6 Dec (+ Story + YouTube Short)
+  10 AM  story carousel (true story / life lesson), from 16 Dec (+ Story)
   4 PM   carousel             (+ Story)
          sketch image, Tue + Fri from 8 Dec (+ Story)
   7 PM   topic Reel           (+ Story + YouTube Short)
@@ -12,7 +13,7 @@ schedule:
 Mondays also: 6:13 AM copy-the-system research run (systems.yml, posts nothing).
 
 Each slot is started by GitHub's own schedule and by the outside timer
-(cron-job.org, 8 AM / 12 PM / 4 PM / 7 PM / 9 PM trend); the second one skips, so skipped
+(cron-job.org, 8 AM / 10 AM / 12 PM / 4 PM / 7 PM / 9 PM trend); the second one skips, so skipped
 runs are normal and not reported.
 
 Sources: Instagram API (posts + live Stories), the YouTube channel's public
@@ -47,6 +48,7 @@ PARABLE_START = dt.date(2026, 12, 6)   # scroll_club/story.py
 CYCLE_START = dt.date(2026, 12, 9)     # make_video.CYCLE: parables became a normal slot format
 TREND_ONCE = dt.date(2026, 12, 10)     # trends.yml: only the 9:07 PM trend Reel from this day
 SKETCH_START = dt.date(2026, 12, 8)    # scroll_club/sketch.py
+MORNING_CAROUSEL_START = dt.date(2026, 12, 16)  # carousel.yml slot "morning" (strategy 36)
 
 
 # ------------------------------------------------------------------ the plan
@@ -58,6 +60,8 @@ def expected(day):
     parable = PARABLE_START <= day < CYCLE_START and day.toordinal() % 4 == 2
     sketch = day >= SKETCH_START and day.weekday() in (1, 4)
     slots = [("8 AM news Reel", 8, "REEL", 1, True, True)] if day < NEWS_STORY_START else []
+    if day >= MORNING_CAROUSEL_START:
+        slots.append(("10 AM story carousel", 10, "CAROUSEL_ALBUM", 1, True, False))
     slots += [
              ("12 PM Reel" + (" + parable Reel" if parable else ""), 12, "REEL", 2 if parable else 1, True, True),
              ("4 PM carousel", 16, "CAROUSEL_ALBUM", 1, True, False)]
