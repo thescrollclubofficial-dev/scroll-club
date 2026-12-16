@@ -183,12 +183,13 @@ def main():
 def cartoon_reel(args, force=False, fresh=False):
     """Strategy 37 (user 16 Dec: "every day"): today's code-drawn cartoon moral story.
     Turn off with repo variable CARTOONS=false."""
-    from scroll_club import cartoon
+    from scroll_club import cartoon, aivideo
     day = today_ct()
-    if not force and (day < cartoon.START or os.environ.get("CARTOONS", "").strip().lower() == "false"):
-        return
+    if not force and (day < cartoon.START or os.environ.get("CARTOONS", "").strip().lower() == "false"
+                      or not os.environ.get("OPENROUTER_API_KEY")):
+        return  # user 16 Dec: "should look real ai" -> AI clips only, needs the OpenRouter key
     try:
-        made = cartoon.daily(OUT, n=max(0, (day - cartoon.START).days), fresh=fresh)
+        made = aivideo.daily(OUT, n=max(0, (day - cartoon.START).days), fresh=fresh)
         if not made:
             return
         video, caption, sheet = made
