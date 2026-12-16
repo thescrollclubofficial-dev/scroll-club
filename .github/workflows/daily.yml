@@ -136,6 +136,9 @@ jobs:
           CARTOONS: ${{ vars.CARTOONS }}  # false = no daily cartoon Reel
           MEDIA_REPO: ${{ vars.MEDIA_REPO }}  # test runs put a cartoon preview here
           MEDIA_TOKEN: ${{ secrets.MEDIA_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}  # AI story Reel (images + Veo clips)
+          AI_IMAGE_MODEL: ${{ vars.AI_IMAGE_MODEL }}
+          AI_VIDEO_MODEL: ${{ vars.AI_VIDEO_MODEL }}
         run: |
           ARGS=()
           ARGS+=(--slot "$SLOT")
