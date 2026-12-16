@@ -9,6 +9,7 @@ Examples:
   python make_carousel.py --file my.json        # render a hand-written carousel
   python make_carousel.py --style tweet         # white "tweet screenshot" slides
   python make_carousel.py --style sketch        # only the visual-metaphor drawing (auto adds it Tue/Fri)
+  python make_carousel.py --slot morning        # the 10 AM story carousel (true story / life lesson)
 """
 import argparse
 import datetime as dt
@@ -42,24 +43,36 @@ def main():
     ap.add_argument("--post-reel", action="store_true", help="publish the 7-second reel")
     ap.add_argument("--again", action="store_true",
                     help="post even if a carousel already went out today")
+    ap.add_argument("--slot", choices=["afternoon", "morning"], default="afternoon",
+                    help="afternoon = the 4 PM list carousel; morning = the 10 AM story carousel "
+                         "(strategy 36: true story / life lesson, alternating days)")
     args = ap.parse_args()
 
     day = dt.date.today()
+    morning = args.slot == "morning"
+    # the 10 AM carousel counts before 1 PM, the 4 PM one after (both read from Instagram itself)
+    hours = (0, 13) if morning else (13, 24)
     if args.post and not args.again:
         from scroll_club import history
-        if history.posted_today("CAROUSEL_ALBUM"):  # read from Instagram itself
-            print("::notice::A carousel was already posted today, so nothing is posted again.")
+        if history.posted_today("CAROUSEL_ALBUM", hours=hours):
+            print(f"::notice::Today's {args.slot} carousel was already posted, so nothing is posted again.")
             return
     from scroll_club import sketch
     if args.style == "sketch":  # asked for by hand: only the sketch
         return sketch_day(args, day)
-    extra_sketch = args.style == "auto" and not args.file and not args.topic and sketch.is_sketch_day(day)
-    if args.file:
+    extra_sketch = (args.style == "auto" and not args.file and not args.topic and not morning
+                    and sketch.is_sketch_day(day))
+    if morning and not args.file:
+        from scroll_club import storycarousel
+        c = storycarousel.write(day)
+        if args.style == "auto":
+            args.style = "classic"  # dark slides suit stories; the 4 PM one alternates
+    elif args.file:
         c = json.load(open(args.file))
         c.setdefault("topic", args.topic or topic_for(day))
     else:
         c = carousel.write(args.topic or topic_for(day), day.toordinal())
-    stem = f"{day.isoformat()}-carousel"
+    stem = f"{day.isoformat()}-{'morning-' if morning else ''}carousel"
     folder = os.path.join(OUT, stem)
     style = args.style
     if style == "auto":
@@ -68,7 +81,7 @@ def main():
     print(f"[carousel] style: {style}")
     slides = carousel.render_carousel(c, folder, stem, style)
     static = carousel.render_static(c, os.path.join(OUT, f"{stem}-static.jpg"))
-    cap = carousel.caption(c)
+    cap = story_caption(c) if morning and c.get("kind") else carousel.caption(c)
     json.dump(c, open(os.path.join(OUT, stem + ".json"), "w"), indent=2)
     open(os.path.join(OUT, stem + "-caption.txt"), "w").write(cap)
     print(f"[carousel] {len(slides)} slides in {folder}\n\nCAPTION:\n{cap}")
@@ -95,7 +108,7 @@ def main():
                 import time
                 from scroll_club import history
                 time.sleep(60)
-                if not history.posted_today("CAROUSEL_ALBUM"):
+                if not history.posted_today("CAROUSEL_ALBUM", hours=hours):
                     raise
                 print(f"::warning::Instagram answered with an error but the carousel is live: {str(e)[:200]}")
             if extra:
@@ -114,6 +127,16 @@ def main():
             sketch_day(argparse.Namespace(reel=True, post=args.post, post_static=False, post_reel=False), day)
         except Exception as e:  # never let the extra post break the carousel run
             print(f"::warning::Sketch post failed: {e}")
+
+
+def story_caption(c):
+    """The story told in full in the caption too (people read, save and come back)."""
+    from scroll_club import growth, storycarousel
+    detail = "Swipe through, or read the whole story here:\n\n" + "\n".join(
+        f"{s['title']}: {s['body']}" for s in c["slides"])
+    cap = growth.caption(c["topic"], c["cover"].rstrip(".") + ".",
+                         c["question"] + " Tell me in the comments.", detail)
+    return cap + storycarousel.caption_tag(c)
 
 
 def sketch_day(args, day):
