@@ -35,7 +35,11 @@ SPENT = []  # USD per call, printed at the end
 STORY_PROMPT = """You write 30-second animated moral stories for a family-friendly faceless page.
 Story idea: {story}
 
-Retell it as {shots} shots. Open on the most surprising moment (a strong visual hook), then
+Retell it as {shots} shots. Every shot must look different: vary the framing (extreme close-up
+of an eye or a detail, wide establishing shot, low angle, over-the-shoulder), the place, the time
+of day and the action; show flashbacks (the hero younger/smaller) and other characters when the
+story has them. Never two shots with the hero just standing in the same pose.
+Open on the most surprising moment (a strong visual hook), then
 what the hero wants, what goes wrong, the twist, the lesson. Short spoken lines a narrator
 reads (5-12 words each, about {words} words in total). The last shot asks one question
 people can answer in the comments. Never use a real person or a character from an existing
