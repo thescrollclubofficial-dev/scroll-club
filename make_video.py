@@ -195,7 +195,10 @@ def cartoon_reel(args, force=False, fresh=False):
         video, caption, sheet = made
         if not args.post and os.environ.get("MEDIA_TOKEN"):  # test runs: a preview to look at
             from scroll_club import media_host
-            media_host.upload([sheet, video], f"previews/{day.isoformat()}")
+            try:
+                media_host.upload([sheet], f"previews/{day.isoformat()}")
+            except Exception as e:  # a preview must never fail the run
+                print(f"::warning::preview upload failed: {e}")
         publish(video, caption, "cartoon", args)
     except Exception as e:  # never let the extra Reel break the run
         print(f"::warning::Cartoon Reel failed: {e}")
