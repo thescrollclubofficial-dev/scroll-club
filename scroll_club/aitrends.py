@@ -1,0 +1,185 @@
+"""Daily research for the AI video Reel (user 16 Dec: "see which AI video is viral across
+YouTube and Insta, take that as example and post it" + "do the research every day before posting").
+
+Before each AI Reel is made, Claude searches the web for the AI-generated Shorts/Reels formats
+going viral right now, then picks ONE format and writes today's brief in it: the idea, the
+visual style, the hook and the shot structure. aivideo.make() then generates the video from it.
+
+We copy FORMATS (the kind of video, the hook, the pacing), never someone's characters, story,
+footage or wording. Hard rules for our main page: family friendly, original characters, no real
+people, no film/game/brand characters, no fake "real person" reviews, no cheating/violence
+melodrama (TikTok banned the fruit-drama accounts), no deliberate "AI slop".
+
+If research fails (no key, API error), we fall back to FORMATS below, built from the research
+done on 16 Dec 2026, rotating by day. Each run saves research/ai-trends-DATE.json.
+Cost: ~6 web searches (~$0.06) + one Claude call.
+"""
+import datetime as dt
+import json
+import os
+import re
+
+import requests
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "research")
+MODEL = os.environ.get("AI_TRENDS_MODEL", "") or "claude-sonnet-5-5"
+SEARCHES = int(os.environ.get("AI_TRENDS_SEARCHES", "") or 6)
+
+RULES = ("family friendly; original characters only (no real people, no characters from films, "
+         "shows, games or brands); no fake 'real person' testimonials; no cheating, revenge or "
+         "violence melodrama; no deliberate glitchy 'AI slop'; nothing scary for kids; "
+         "no claims presented as real news")
+
+# Researched 16 Dec 2026 (OpusClip/dev.to/VidAU/TMTPost round-ups + our own reel numbers:
+# motion + scale formats win on this page, text-on-still loses).
+FORMATS = [
+    {"format": "What-if documentary",
+     "look": "A realistic counterfactual shot like a nature documentary: e.g. 'what if Earth had "
+             "rings like Saturn' seen from city streets, beaches and mountains around the world.",
+     "why": "Curiosity hook in the first second, 'send this to a friend' payoff; reported 50M+ views.",
+     "style": "Photorealistic cinematic documentary footage, golden-hour light, epic scale, "
+              "drone and street-level shots, natural colours"},
+    {"format": "Animal moral story",
+     "look": "A cute 3D animal hero in a 30-second fable with a twist and a lesson.",
+     "why": "Recurring-character stories hold retention better than abstract spectacle; "
+            "3D moral parables get 300K+ likes in the reels the user saved.",
+     "style": "High-end 3D animated feature film still, soft cinematic lighting, warm colours, "
+              "expressive friendly characters with big eyes, detailed textures"},
+    {"format": "Tiny world",
+     "look": "A miniature world (tiny people or animals living inside a teacup, a snow globe, "
+             "a bread loaf); macro camera glides through their day.",
+     "why": "Satisfying, rewatchable, high saves; works without sound.",
+     "style": "Macro photography look, tilt-shift miniature, shallow depth of field, cozy warm "
+              "light, highly detailed tiny props"},
+    {"format": "History POV",
+     "look": "'POV: you wake up in ancient Rome / Egypt / a Viking village' - first-person "
+             "shots of daily life, each with one surprising real fact.",
+     "why": "POV hook + learn-something payoff; history POV channels pull millions of views.",
+     "style": "Photorealistic first-person cinematic footage, historically accurate costumes "
+              "and buildings, natural light, slight handheld feel"},
+    {"format": "Cozy loop",
+     "look": "A calm looping scene (a cat watching snow from a cabin window, a fox reading by "
+             "a fireplace) that ends where it starts so it replays.",
+     "why": "Built to autoplay and loop: high replays on Shorts/Reels.",
+     "style": "Studio-Ghibli-inspired hand-painted animation look (original characters), soft "
+              "pastel colours, gentle light, cozy atmosphere"},
+    {"format": "Impossible creature",
+     "look": "A nature-documentary reveal of an invented creature (a glass butterfly whale, a "
+             "moss-covered deer) with calm narrator facts about how it 'lives'.",
+     "why": "Instant 'what am I looking at' stop-scroll; absurd-creature formats have billions "
+            "of views, done here in a wholesome documentary way.",
+     "style": "Photorealistic wildlife documentary footage, telephoto lens, misty forest or "
+              "ocean light, ultra detailed"},
+]
+
+PROMPT = """Our page "The Scroll Club" (Instagram Reels + YouTube Shorts, faceless, broad topics:
+facts, AI/tech, motivation, aesthetic clips, stories) posts one AI-generated video a day,
+made with an image model + Google Veo image-to-video clips (4-8 s each, no dialogue lip-sync;
+a narrator voice and captions are added after).
+
+Today is {today}. Use web search to find which AI-GENERATED short videos and formats are going
+viral RIGHT NOW (this week or this month) on YouTube Shorts and Instagram Reels (TikTok counts
+as a signal). Look for concrete examples with view counts. Only report what the results support;
+never invent numbers.
+
+Then pick ONE format for today that:
+- we can make well with still keyframes + short animated clips + narration,
+- fits these rules: {rules},
+- is different from the formats and titles we posted on the last days: {recent}.
+
+Formats we know work (you may pick one of these if nothing better is trending): {known}.
+
+Return ONLY this JSON (no text after it):
+{{"trending": [{{"format": "name", "example": "what went viral + where + views if known",
+               "why": "one line"}}],
+  "format": "the format you chose",
+  "why": "why it should go viral today, one line",
+  "idea": "today's specific video idea in 1-3 sentences (original, not a copy of any video)",
+  "structure": "how the {shots} shots run, e.g. 'shot 1 the most impossible image, then ...'",
+  "style": "the visual style for every image and clip, one sentence",
+  "hook": "the first spoken line, max 9 words, makes people stop scrolling",
+  "hashtags": "5 hashtags for this video, space separated"}}"""
+
+
+def _ask(prompt):
+    key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    if not key:
+        raise RuntimeError("no ANTHROPIC_API_KEY")
+    messages = [{"role": "user", "content": prompt}]
+    data = {}
+    for _ in range(4):  # web search can pause a long turn; continue it
+        r = requests.post("https://api.anthropic.com/v1/messages", timeout=600, headers={
+            "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+            json={"model": MODEL, "max_tokens": 16000, "output_config": {"effort": "low"},
+                  "tools": [{"type": "web_search_20260318", "name": "web_search",
+                             "max_uses": SEARCHES}],
+                  "messages": messages})
+        if r.status_code >= 400:
+            raise RuntimeError(f"Claude API error {r.status_code}: {r.text[:300]}")
+        data = r.json()
+        if data.get("stop_reason") != "pause_turn":
+            break
+        messages = messages + [{"role": "assistant", "content": data["content"]}]
+    text = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text")
+    m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        raise ValueError("no JSON in the research reply")
+    return json.loads(m.group(0))
+
+
+def recent(days=10):
+    """Formats + titles of our last AI Reels (from the saved briefs + post history)."""
+    seen = []
+    if os.path.isdir(OUT):
+        for f in sorted(os.listdir(OUT), reverse=True)[:days * 2]:
+            if f.startswith("ai-trends-") and f.endswith(".json"):
+                try:
+                    b = json.load(open(os.path.join(OUT, f)))
+                    seen.append(f"{b.get('format')}: {b.get('idea', '')[:70]}")
+                except Exception:
+                    pass
+    try:
+        from . import history
+        for p in history.posts()[:60]:
+            cap = p.get("caption") or ""
+            if "#animation" in cap or "AI short" in cap:
+                seen.append(cap.split("\n")[0][:60])
+    except Exception:
+        pass
+    return seen[:days * 2]
+
+
+def fallback(n=0):
+    f = dict(FORMATS[n % len(FORMATS)])
+    f.update(idea="Invent a fresh original video in this format.", structure="",
+             hook="", hashtags="", trending=[], source="fallback")
+    return f
+
+
+def brief(n=0, shots=7):
+    """Today's AI video brief. Research first; fall back to FORMATS if research fails."""
+    if os.environ.get("AI_TRENDS", "").lower() == "false":
+        return fallback(n)
+    seen = recent()
+    try:
+        b = _ask(PROMPT.format(
+            today=dt.date.today().isoformat(), rules=RULES, shots=shots,
+            recent="; ".join(seen) or "none yet",
+            known="; ".join(f"{f['format']} ({f['look']})" for f in FORMATS)))
+        if not (b.get("format") and b.get("idea") and b.get("style")):
+            raise ValueError("incomplete brief")
+        b["source"] = "research"
+    except Exception as e:
+        print(f"::warning::AI trend research failed ({e}); using a known format.")
+        b = fallback(n)
+    for t in (b.get("trending") or [])[:6]:
+        print(f"[trends] {t.get('format')}: {t.get('example', '')[:140]}")
+    print(f"[trends] today: {b['format']} - {b['idea'][:160]}")
+    try:
+        os.makedirs(OUT, exist_ok=True)
+        with open(os.path.join(OUT, f"ai-trends-{dt.date.today().isoformat()}.json"), "w") as f:
+            json.dump(b, f, indent=1)
+    except Exception:
+        pass
+    return b
