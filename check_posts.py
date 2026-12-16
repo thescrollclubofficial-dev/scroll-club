@@ -5,8 +5,8 @@ schedule:
   8 AM   news Story only      (from 13 Dec; before that a news Reel + Story + YouTube Short)
   12 PM  topic Reel           (+ Story + YouTube Short)
          parable Reel, 1 day in 4 from 6 Dec (+ Story + YouTube Short)
-  10 AM  story carousel (true story / life lesson), from 16 Dec (+ Story)
-  4 PM   carousel             (+ Story)
+  10 AM  story carousel (true story / life lesson), from 16 Dec (+ Story)  } OFF from 16 Dec unless
+  4 PM   carousel             (+ Story)                                     } repo variable CAROUSELS=true
          sketch image, Tue + Fri from 8 Dec (+ Story)
   7 PM   topic Reel           (+ Story + YouTube Short)
   9 PM   trend Reel, when TREND_REELS=true (+ Story + YouTube Short)
@@ -49,6 +49,7 @@ CYCLE_START = dt.date(2026, 12, 9)     # make_video.CYCLE: parables became a nor
 TREND_ONCE = dt.date(2026, 12, 10)     # trends.yml: only the 9:07 PM trend Reel from this day
 SKETCH_START = dt.date(2026, 12, 8)    # scroll_club/sketch.py
 MORNING_CAROUSEL_START = dt.date(2026, 12, 16)  # carousel.yml slot "morning" (strategy 36)
+CAROUSELS_OFF = dt.date(2026, 12, 16)  # user: "stop all carousels" (carousel.yml, var CAROUSELS)
 
 
 # ------------------------------------------------------------------ the plan
@@ -60,11 +61,12 @@ def expected(day):
     parable = PARABLE_START <= day < CYCLE_START and day.toordinal() % 4 == 2
     sketch = day >= SKETCH_START and day.weekday() in (1, 4)
     slots = [("8 AM news Reel", 8, "REEL", 1, True, True)] if day < NEWS_STORY_START else []
-    if day >= MORNING_CAROUSEL_START:
+    carousels = day < CAROUSELS_OFF or os.environ.get("CAROUSELS", "").strip().lower() == "true"
+    if carousels and day >= MORNING_CAROUSEL_START:
         slots.append(("10 AM story carousel", 10, "CAROUSEL_ALBUM", 1, True, False))
-    slots += [
-             ("12 PM Reel" + (" + parable Reel" if parable else ""), 12, "REEL", 2 if parable else 1, True, True),
-             ("4 PM carousel", 16, "CAROUSEL_ALBUM", 1, True, False)]
+    slots.append(("12 PM Reel" + (" + parable Reel" if parable else ""), 12, "REEL", 2 if parable else 1, True, True))
+    if carousels:
+        slots.append(("4 PM carousel", 16, "CAROUSEL_ALBUM", 1, True, False))
     if sketch:
         slots.append(("4 PM sketch image", 16, "IMAGE", 1, True, False))
     slots.append(("7 PM Reel", 19, "REEL", 1, True, True))
