@@ -24,8 +24,8 @@ from PIL import Image
 from . import cartoon
 
 API = os.environ.get("OPENROUTER_API_ORIGIN", "https://openrouter.ai")
-IMAGE_MODEL = os.environ.get("AI_IMAGE_MODEL", "google/gemini-2.5-flash-image")
-VIDEO_MODEL = os.environ.get("AI_VIDEO_MODEL", "google/veo-3.1-lite")
+IMAGE_MODEL = os.environ.get("AI_IMAGE_MODEL", "") or "google/gemini-nano-banana-3"
+VIDEO_MODEL = os.environ.get("AI_VIDEO_MODEL", "") or "google/veo-3.1-lite"
 W, H, FPS = 1080, 1920, 24
 STYLE = ("High-end 3D animated feature film still, soft cinematic lighting, warm colours, "
          "expressive friendly characters with big eyes, detailed textures, shallow depth of field, "
