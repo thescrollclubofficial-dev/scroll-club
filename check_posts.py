@@ -50,6 +50,7 @@ TREND_ONCE = dt.date(2026, 12, 10)     # trends.yml: only the 9:07 PM trend Reel
 SKETCH_START = dt.date(2026, 12, 8)    # scroll_club/sketch.py
 MORNING_CAROUSEL_START = dt.date(2026, 12, 16)  # carousel.yml slot "morning" (strategy 36)
 CAROUSELS_OFF = dt.date(2026, 12, 16)  # user: "stop all carousels" (carousel.yml, var CAROUSELS)
+CARTOON_START = dt.date(2026, 12, 17)  # scroll_club/cartoon.py: extra cartoon Reel daily after 12 PM (var CARTOONS)
 
 
 # ------------------------------------------------------------------ the plan
@@ -59,12 +60,14 @@ NEWS_STORY_START = dt.date(2026, 12, 13)  # make_video.py: the morning news is a
 def expected(day):
     """Slots for one day: (label, hour, kind, how many, story?, youtube?)."""
     parable = PARABLE_START <= day < CYCLE_START and day.toordinal() % 4 == 2
+    cartoon = day >= CARTOON_START and os.environ.get("CARTOONS", "").strip().lower() != "false"
     sketch = day >= SKETCH_START and day.weekday() in (1, 4)
     slots = [("8 AM news Reel", 8, "REEL", 1, True, True)] if day < NEWS_STORY_START else []
     carousels = day < CAROUSELS_OFF or os.environ.get("CAROUSELS", "").strip().lower() == "true"
     if carousels and day >= MORNING_CAROUSEL_START:
         slots.append(("10 AM story carousel", 10, "CAROUSEL_ALBUM", 1, True, False))
-    slots.append(("12 PM Reel" + (" + parable Reel" if parable else ""), 12, "REEL", 2 if parable else 1, True, True))
+    slots.append(("12 PM Reel" + (" + parable Reel" if parable else "") + (" + cartoon Reel" if cartoon else ""),
+                  12, "REEL", 1 + parable + cartoon, True, True))
     if carousels:
         slots.append(("4 PM carousel", 16, "CAROUSEL_ALBUM", 1, True, False))
     if sketch:
