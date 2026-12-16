@@ -115,6 +115,9 @@ def main():
         print(f"[plan] format cycle: {fmt} (time #{n + 1})")
     print(f"[plan] slot={args.slot} topic={pillar}")
     os.makedirs(OUT, exist_ok=True)
+    if pillar.lower() in ("cartoon", "cartoons"):  # just today's cartoon Reel
+        cartoon_reel(args, force=True)
+        return
     from scroll_club import depth
     if pillar.lower() in ("scale zoom", "zoom"):
         from scroll_club import scale_zoom
@@ -172,6 +175,31 @@ def main():
         return
     publish(video, script["caption"], topic_of(pillar), args)
     # Strategy 27 parables are now a regular format in CYCLE (no more extra Reel).
+    # Strategy 37: a code-drawn cartoon moral story, an extra Reel every day after midday.
+    if args.slot == "midday" and not args.pillar and not args.script:
+        cartoon_reel(args)
+
+
+def cartoon_reel(args, force=False):
+    """Strategy 37 (user 16 Dec: "every day"): today's code-drawn cartoon moral story.
+    Turn off with repo variable CARTOONS=false."""
+    from scroll_club import cartoon
+    day = today_ct()
+    if not force and (day < cartoon.START or os.environ.get("CARTOONS", "").strip().lower() == "false"):
+        return
+    try:
+        made = cartoon.daily(OUT, n=max(0, (day - cartoon.START).days))
+        if not made:
+            return
+        video, caption, sheet = made
+        if not args.post and os.environ.get("MEDIA_TOKEN"):  # test runs: a preview to look at
+            from scroll_club import media_host
+            media_host.upload([sheet, video], f"previews/{day.isoformat()}")
+        publish(video, caption, "cartoon", args)
+    except Exception as e:  # never let the extra Reel break the run
+        print(f"::warning::Cartoon Reel failed: {e}")
+        if force:
+            raise
 
 
 HOOKED = set()  # videos that open with the hook clip (their cover skips it)
