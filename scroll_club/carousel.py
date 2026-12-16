@@ -80,7 +80,7 @@ def _lh(fnt, k=1.12):
 
 
 def cover_slide(c, total, seed):
-    img, layer, d = _frame(seed, c["topic"], 1, total)
+    img, layer, d = _frame(seed, c.get("label") or c["topic"], 1, total)
     fnt, lines = _fit(d, c["cover"].upper(), "Black", 116, W - 2 * M, 5)
     lh = _lh(fnt, 1.02)
     block = len(lines) * lh
@@ -99,7 +99,7 @@ def cover_slide(c, total, seed):
 
 
 def idea_slide(c, s, n, idx, total, seed):
-    img, layer, d = _frame(seed, c["topic"], idx, total)
+    img, layer, d = _frame(seed, c.get("label") or c["topic"], idx, total)
     num = f"{n:02d}"
     big = font("Black", 380)
     d.text((W - M - d.textlength(num, font=big) + 20, 150), num, font=big, fill=(255, 255, 255, 20))
@@ -122,7 +122,7 @@ def idea_slide(c, s, n, idx, total, seed):
 
 
 def checklist_slide(c, idx, total, seed, standalone=False):
-    img, layer, d = _frame(seed, c["topic"], None if standalone else idx, None if standalone else total)
+    img, layer, d = _frame(seed, c.get("label") or c["topic"], None if standalone else idx, None if standalone else total)
     items = c.get("checklist") or [s["title"] for s in c["slides"]]
     y = 250
     pill(d, M, y, "SAVE THIS", font("Black", 32), ACCENT, INK, pad=(24, 12))
@@ -149,7 +149,7 @@ def checklist_slide(c, idx, total, seed, standalone=False):
 
 
 def question_slide(c, idx, total, seed):
-    img, layer, d = _frame(seed, c["topic"], idx, total)
+    img, layer, d = _frame(seed, c.get("label") or c["topic"], idx, total)
     fnt, lines = _fit(d, c["question"].upper(), "Black", 110, W - 2 * M, 4)
     lh = _lh(fnt, 1.02)
     y = (H - len(lines) * lh) / 2 - 120
