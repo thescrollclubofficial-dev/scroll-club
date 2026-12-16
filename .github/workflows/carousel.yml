@@ -2,9 +2,15 @@ name: Daily Scroll Club carousel
 
 on:
   schedule:
-    - cron: "0 22 * * *"  # 4 PM Central (UTC-6)
+    - cron: "0 22 * * *"  # 4 PM Central (UTC-6): list carousel
+    - cron: "7 16 * * *"  # 10:07 AM Central: story carousel (strategy 36, from 16 Dec)
   workflow_dispatch:
     inputs:
+      slot:
+        description: "afternoon = 4 PM list carousel, morning = 10 AM story carousel (true story / life lesson)"
+        type: choice
+        options: [afternoon, morning]
+        default: afternoon
       topic:
         description: "blank = today's rotation, or e.g. 'motivation'"
         required: false
@@ -43,11 +49,21 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           TIMER: ${{ inputs.timer }}
+          CRON: ${{ github.event.schedule }}
+          SLOT_IN: ${{ inputs.slot }}
         run: |
           AUTO=false
           if [ "$EVENT" = "schedule" ] || [ "$TIMER" = "true" ]; then AUTO=true; fi
+          SLOT="${SLOT_IN:-afternoon}"
+          if [ "$CRON" = "7 16 * * *" ]; then SLOT=morning; fi
           echo "auto=$AUTO" >> "$GITHUB_OUTPUT"
-          echo "key=carousel-posted-$(TZ=America/Chicago date +%F)" >> "$GITHUB_OUTPUT"
+          echo "slot=$SLOT" >> "$GITHUB_OUTPUT"
+          echo "Slot: $SLOT"
+          if [ "$SLOT" = "morning" ]; then
+            echo "key=carousel-morning-posted-$(TZ=America/Chicago date +%F)" >> "$GITHUB_OUTPUT"
+          else
+            echo "key=carousel-posted-$(TZ=America/Chicago date +%F)" >> "$GITHUB_OUTPUT"
+          fi
       - name: Was today's carousel already posted?
         id: done
         if: steps.day.outputs.auto == 'true'
@@ -91,11 +107,12 @@ jobs:
           POST_STATIC: ${{ inputs.post_static }}
           POST_REEL: ${{ inputs.post_reel }}
           AUTO_RUN: ${{ steps.day.outputs.auto }}
+          SLOT: ${{ steps.day.outputs.slot }}
           AUTO_POST: ${{ vars.AUTO_POST }}
           AUTO_STORY: ${{ vars.AUTO_STORY }}  # also share each post to the Story
         run: |
           POSTED=""
-          ARGS=(--reel)
+          ARGS=(--reel --slot "$SLOT")
           if [ -n "$TOPIC" ]; then ARGS+=(--topic "$TOPIC"); fi
           if [ -n "$STYLE" ]; then ARGS+=(--style "$STYLE"); fi
           if [ "$MANUAL_POST" = "true" ]; then
