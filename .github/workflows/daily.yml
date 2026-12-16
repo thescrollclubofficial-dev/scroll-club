@@ -44,7 +44,7 @@ concurrency:
 jobs:
   make:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50  # the daily cartoon (strategy 37) adds ~10 minutes at midday
     steps:
       - name: Check slot (skip duplicates and very late runs)
         id: slot
@@ -103,7 +103,7 @@ jobs:
           python-version: "3.12"
           cache: pip
       - if: steps.gate.outputs.go == 'true'
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-inter
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-inter libcairo2
       - if: steps.gate.outputs.go == 'true'
         run: pip install -r requirements.txt
       - uses: actions/cache@v4
@@ -133,6 +133,9 @@ jobs:
           YT_POST: ${{ vars.YT_POST }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}    # aesthetic clips footage (free)
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}  # optional backup footage source
+          CARTOONS: ${{ vars.CARTOONS }}  # false = no daily cartoon Reel
+          MEDIA_REPO: ${{ vars.MEDIA_REPO }}  # test runs put a cartoon preview here
+          MEDIA_TOKEN: ${{ secrets.MEDIA_TOKEN }}
         run: |
           ARGS=()
           ARGS+=(--slot "$SLOT")
