@@ -38,6 +38,7 @@ jobs:
           TREND_REELS: ${{ vars.TREND_REELS }}  # 9 AM / 9 PM trend Reels (trends.yml)
           CAROUSELS: ${{ vars.CAROUSELS }}  # carousels off unless true (user, 16 Dec)
           CARTOONS: ${{ vars.CARTOONS }}  # daily cartoon Reel unless false (strategy 37)
+          HAS_AI_KEY: ${{ secrets.OPENROUTER_API_KEY != '' }}  # the AI story Reel only runs with this key
           DAY: ${{ inputs.date }}
         run: |
           if [ -n "$DAY" ]; then python check_posts.py --date "$DAY"; else python check_posts.py; fi
