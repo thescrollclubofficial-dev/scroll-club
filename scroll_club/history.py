@@ -77,11 +77,22 @@ def _ct_date(ts):
         return None
 
 
-def posted_today(media_type="CAROUSEL_ALBUM", fresh=True):
+def posted_today(media_type="CAROUSEL_ALBUM", fresh=True, hours=None):
+    """Did a post of this type go out today (Central)? hours=(from, to) limits it to
+    that part of the day, e.g. (0, 13) for the 10 AM carousel, (13, 24) for the 4 PM one."""
     from zoneinfo import ZoneInfo
-    today = dt.datetime.now(ZoneInfo("America/Chicago")).date()
+    tz = ZoneInfo("America/Chicago")
+    today = dt.datetime.now(tz).date()
     for p in posts(limit=50, fresh=fresh):
-        if p.get("media_type") == media_type and _ct_date(p.get("timestamp", "")) == today:
+        if p.get("media_type") != media_type or _ct_date(p.get("timestamp", "")) != today:
+            continue
+        if hours is None:
+            return True
+        try:
+            h = dt.datetime.strptime(p["timestamp"], "%Y-%m-%dT%H:%M:%S%z").astimezone(tz).hour
+        except Exception:
+            return True  # can't tell when: play safe and count it
+        if hours[0] <= h < hours[1]:
             return True
     return False
 
