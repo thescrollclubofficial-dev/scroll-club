@@ -29,7 +29,8 @@ import tempfile
 import numpy as np
 from PIL import Image, ImageDraw
 
-W, H, FPS = 1080, 1920, 12
+W, H, FPS = 1080, 1920, 24
+BOIL = 3  # new line-boil pose every 3 frames (8 a second, like hand-drawn "on threes")
 SR = 24000
 CAPTION = (244, 197, 67)  # #F4C543
 
@@ -83,9 +84,38 @@ def _item_svg(it, defs, k, t, seed):
         x += math.sin(t * 40 + seed) * sh
         r += math.sin(t * 33 + seed) * sh * 0.3
     fx = -1 if it.get("flip") else 1
-    body = defs.get(it.get("use", ""), "")
+    use = it.get("use", "")
+    sy = sx = 1.0
+    if it.get("alive", use in ALIVE or use in defs.get("_alive", "")):  # breathing
+        sy = 1 + 0.014 * math.sin(t * 2.3 + seed)
+        sx = 1 - 0.006 * math.sin(t * 2.3 + seed)
+    if use + "_blink" in defs and (t + seed * 0.9) % 3.1 < 0.13:  # blink now and then
+        use += "_blink"
+    body = defs.get(use, "")
     return (f'<g transform="translate({x:.1f},{y:.1f}) rotate({r:.2f}) '
-            f'scale({fx * s:.3f},{s:.3f})">{body}</g>')
+            f'scale({fx * s * sx:.3f},{s * sy:.3f})">{body}</g>')
+
+
+ALIVE = set()  # character names that breathe (cartoon["defs"]["_alive"] = "name1 name2" also works)
+
+
+def _air(t, seed=0):
+    """Specks of pollen/dust drifting up through the light: the frame never sits still."""
+    rnd = random.Random(seed)
+    out = []
+    for i in range(22):
+        x0, y0, sp, r = rnd.uniform(-300, 1380), rnd.uniform(0, 2100), rnd.uniform(18, 45), rnd.uniform(3, 7)
+        y = (y0 - t * sp) % 2100 - 90
+        x = x0 + math.sin(t * 0.9 + i) * 22
+        out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="#fff6d8" opacity="0.45"/>')
+    return "".join(out)
+
+
+LIGHT = ('<defs><radialGradient id="sun" cx="0.75" cy="0.1" r="0.95">'
+         '<stop offset="0" stop-color="#fff3c4" stop-opacity="0.38"/>'
+         '<stop offset="0.55" stop-color="#fff3c4" stop-opacity="0.08"/>'
+         '<stop offset="1" stop-color="#3b2a1a" stop-opacity="0.22"/></radialGradient></defs>'
+         f'<rect width="{W}" height="{H}" fill="url(#sun)"/>')
 
 
 def frame_svg(cartoon, shot, k, t, boil):
@@ -99,11 +129,17 @@ def frame_svg(cartoon, shot, k, t, boil):
     rnd = random.Random(boil)
     bx, by, br = rnd.uniform(-2, 2), rnd.uniform(-2, 2), rnd.uniform(-0.25, 0.25)
     items = "".join(_item_svg(it, defs, k, t, n) for n, it in enumerate(shot.get("items", [])))
+    # far layer (sky, clouds, distant hills): moves at 40% of the camera and drifts -> depth
+    fz = 1 + (z - 1) * 0.4
+    fcx, fcy = 540 + (cx - 540) * 0.4 - t * 14, 960 + (cy - 960) * 0.4
+    far = (f'<g transform="translate({W / 2:.1f},{H / 2:.1f}) scale({fz:.3f}) translate({-fcx:.1f},{-fcy:.1f})">'
+           f'{shot.get("far", "")}</g>') if shot.get("far") else ""
+    air = _air(t + k * 0.01, seed=hash(shot.get("say", "")) % 997) if cartoon.get("air", True) else ""
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">'
-            f'<rect width="{W}" height="{H}" fill="{cartoon.get("paper", "#f3e9d2")}"/>'
+            f'<rect width="{W}" height="{H}" fill="{cartoon.get("paper", "#f3e9d2")}"/>{far}'
             f'<g transform="translate({W / 2 + bx:.1f},{H / 2 + by:.1f}) rotate({br:.2f}) scale({z:.3f}) '
             f'translate({-cx:.1f},{-cy:.1f})">'
-            f'{shot.get("bg", "")}{items}{shot.get("fg", "")}</g></svg>')
+            f'{shot.get("bg", "")}{items}{shot.get("fg", "")}</g>{air}{LIGHT}</svg>')
 
 
 def _raster(svg):
@@ -132,20 +168,27 @@ def _grain(img, n):
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
 
 
-def _caption(img, words):
+def _caption(img, words, hot=None):
+    """2-4 words, upper case, black outline; the word being spoken is yellow, the rest white."""
     from .render import font
     if not words:
         return img
     d = ImageDraw.Draw(img)
-    text = " ".join(words).upper()
-    size = 96
+    words = [w.upper() for w in words]
+    text = " ".join(words)
+    size = 104
     f = font("Black", size)
     while d.textlength(text, font=f) > W - 140 and size > 56:
         size -= 6
         f = font("Black", size)
-    tw = d.textlength(text, font=f)
-    d.text(((W - tw) / 2, int(H * 0.70)), text, font=f, fill=CAPTION,
-           stroke_width=max(6, size // 11), stroke_fill=(20, 20, 20))
+    x = (W - d.textlength(text, font=f)) / 2
+    y = int(H * 0.70)
+    sw = max(7, size // 10)
+    for i, w in enumerate(words):
+        d.text((x + 6, y + 8), w, font=f, fill=(20, 20, 20), stroke_width=sw, stroke_fill=(20, 20, 20))
+        d.text((x, y), w, font=f, fill=CAPTION if hot is None or i == hot else (255, 255, 255),
+               stroke_width=sw, stroke_fill=(20, 20, 20))
+        x += d.textlength(w + " ", font=f)
     return img
 
 
@@ -170,6 +213,33 @@ def drum(sr=SR):
     body = np.sin(2 * np.pi * np.cumsum(f) / sr) * np.exp(-t * 11)
     click = np.random.default_rng(3).normal(0, 1, n) * np.exp(-t * 60) * 0.15
     return ((body + click) * 0.35).astype(np.float32)
+
+
+def music(n, sr=SR, seed=0):
+    """A soft storybook bed made in code: warm pad chords + music-box notes, no samples."""
+    t = np.arange(n) / sr
+    chords = [(220.0, 277.18, 329.63), (196.0, 246.94, 293.66), (174.61, 220.0, 261.63), (196.0, 246.94, 329.63)]
+    bar = 4.0
+    out = np.zeros(n, np.float32)
+    for i in range(int(n / sr / bar) + 1):
+        a, b = int(i * bar * sr), min(n, int((i + 1) * bar * sr + 0.5 * sr))
+        if a >= n:
+            break
+        tt = t[a:b] - i * bar
+        env = np.minimum(1, tt / 0.8) * np.minimum(1, np.maximum(0, (bar + 0.5 - tt) / 0.8))
+        for f in chords[i % 4]:
+            out[a:b] += (np.sin(2 * np.pi * f * tt) + 0.3 * np.sin(4 * np.pi * f * tt)) * env * 0.05
+    rnd = random.Random(seed)
+    scale = [523.25, 587.33, 659.25, 783.99, 880.0]
+    for j in range(int(n / sr / 0.5)):  # a music-box note on most half-beats
+        if rnd.random() < 0.45:
+            continue
+        a = int(j * 0.5 * sr)
+        b = min(n, a + int(1.2 * sr))
+        tt = t[a:b] - j * 0.5
+        f = rnd.choice(scale)
+        out[a:b] += np.sin(2 * np.pi * f * tt) * np.exp(-tt * 4) * 0.06
+    return out.astype(np.float32)
 
 
 def _speak(text):
@@ -209,23 +279,30 @@ def render(cartoon, out_path, speak=None, min_shot=1.8):
         for f in range(frames):
             t = f / FPS
             k = f / max(1, frames - 1)
-            img = _raster(frame_svg(cartoon, sh, k, t, boil=n // 2))
-            img = _grain(img, n // 2)
-            cur = [g for g, s in zip(groups, starts) if s <= t]
-            img = _caption(img, cur[-1] if cur else (groups[0] if groups else []))
+            img = _raster(frame_svg(cartoon, sh, k, t, boil=n // BOIL))
+            img = _grain(img, n // BOIL)
+            gi = max([j for j, s in enumerate(starts) if s <= t] or [0])
+            spoken = [j for j, (_, s, _) in enumerate(words) if s <= t]
+            hot = (spoken[-1] - sum(len(g) for g in groups[:gi])) if spoken else 0
+            img = _caption(img, groups[gi] if groups else [], hot)
             img.save(os.path.join(tmp, f"f{n:05d}.png"))
             n += 1
         pos += len(a)
+    voice_env = np.convolve(np.abs(mix), np.ones(2400) / 2400, mode="same")
+    bed = music(len(mix))
+    duck = 1 - 0.55 * np.clip(voice_env / (voice_env.max() or 1) * 4, 0, 1)  # music dips under the voice
+    mix = mix + bed * duck
     peak = float(np.max(np.abs(mix))) or 1.0
-    mix = (mix / peak * 0.9).astype(np.float32)
+    mix = np.tanh(mix / peak * 1.3).astype(np.float32) * 0.92
     import soundfile as sf
     wav = os.path.join(tmp, "audio.wav")
     sf.write(wav, mix[:pos + SR // 2], SR)
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS),
                     "-i", os.path.join(tmp, "f%05d.png"), "-i", wav,
-                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-r", "30",
-                    "-c:a", "aac", "-b:a", "160k", "-shortest", out_path], check=True)
+                    "-c:v", "libx264", "-preset", "slow", "-tune", "animation", "-crf", "15",
+                    "-pix_fmt", "yuv420p", "-r", str(FPS), "-movflags", "+faststart",
+                    "-c:a", "aac", "-b:a", "192k", "-shortest", out_path], check=True)
     print(f"[cartoon] {n} frames, {pos / SR:.1f}s -> {out_path}")
     return out_path
 
@@ -238,7 +315,7 @@ def contact_sheet(cartoon, out_path, cols=5):
     sheet = Image.new("RGB", (cols * tw, rows * th), "white")
     for i, sh in enumerate(shots):
         img = _grain(_raster(frame_svg(cartoon, sh, 0.5, 1.0, boil=i)), i)
-        img = _caption(img, sh.get("say", "").split()[:3])
+        img = _caption(img, sh.get("say", "").split()[:3], 0)
         sheet.paste(img.resize((tw, th)), ((i % cols) * tw, (i // cols) * th))
     sheet.save(out_path)
     return out_path
@@ -317,7 +394,7 @@ def valid(cartoon):
 
 # ---------------------------------------------------------------- one a day
 START = __import__("datetime").date(2026, 12, 17)  # first daily cartoon Reel (user: "every day")
-TAGS = "#cartoon #animation #lifelessons #moralstory #storytime"
+TAGS = "#animation #3danimation #lifelessons #moralstory #storytime"
 
 
 def _parable_text(p):
@@ -364,10 +441,10 @@ def pick(n, fresh=False):
 
 def caption(c):
     q = c.get("question") or (c["shots"][-1].get("say") if c.get("shots") else "")
-    lines = [c["title"].strip().rstrip(".") + " \U0001F3A8"]
+    lines = [c["title"].strip().rstrip(".") + " \u2728"]
     if c.get("moral"):
         lines.append(c["moral"].strip())
-    lines += [q.strip(), "A new hand-drawn cartoon every day. Follow @thescrollclub.official", TAGS]
+    lines += [q.strip(), "A new animated story every day. Follow @thescrollclub.official", TAGS]
     return "\n\n".join(l for l in lines if l)
 
 
