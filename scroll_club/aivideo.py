@@ -28,27 +28,33 @@ IMAGE_MODEL = os.environ.get("AI_IMAGE_MODEL", "") or "google/gemini-nano-banana
 VIDEO_MODEL = os.environ.get("AI_VIDEO_MODEL", "") or "google/veo-3.1-lite"
 W, H, FPS = 1080, 1920, 24
 STYLE = ("High-end 3D animated feature film still, soft cinematic lighting, warm colours, "
-         "expressive friendly characters with big eyes, detailed textures, shallow depth of field, "
-         "vertical 9:16 frame, family friendly. No text, no letters, no logos, no watermark.")
+         "expressive friendly characters with big eyes, detailed textures, shallow depth of field")
+FRAME = "Vertical 9:16 frame, family friendly. No text, no letters, no logos, no watermark."
 SPENT = []  # USD per call, printed at the end
 
-STORY_PROMPT = """You write 30-second animated moral stories for a family-friendly faceless page.
-Story idea: {story}
+STORY_PROMPT = """You write 30-second AI-generated videos for a family-friendly faceless page.
+Today's format: {fmt} - {look}
+Why this format is going viral: {why}
+Video idea: {story}
+Shot structure: {structure}
+First spoken line (hook): {hook}
 
-Retell it as {shots} shots. Every shot must look different: vary the framing (extreme close-up
+Tell it as {shots} shots. Every shot must look different: vary the framing (extreme close-up
 of an eye or a detail, wide establishing shot, low angle, over-the-shoulder), the place, the time
 of day and the action; show flashbacks (the hero younger/smaller) and other characters when the
 story has them. Never two shots with the hero just standing in the same pose.
-Open on the most surprising moment (a strong visual hook), then
-what the hero wants, what goes wrong, the twist, the lesson. Short spoken lines a narrator
+Shot 1 is the most eye-catching, impossible-looking image of the whole video (it decides if
+people stop scrolling), and its line is the hook. Then keep a reason to watch to the end (a
+question, a build-up, a twist or a reveal saved for the last shots). For a story: what the hero
+wants, what goes wrong, the twist, the lesson. Short spoken lines a narrator
 reads (5-12 words each, about {words} words in total). The last shot asks one question
 people can answer in the comments. Never use a real person or a character from an existing
 film or show.
 
-Return ONLY JSON:
-{{"title": "under 8 words", "moral": "the lesson in under 12 words",
+Return ONLY JSON ("moral" = the lesson for a story, or the one mind-blowing takeaway otherwise):
+{{"title": "under 8 words", "moral": "under 12 words",
   "question": "the comment question from the last shot",
-  "hero": "one sentence: what the main character looks like (species, colours, clothes) so an artist draws it the same every time",
+  "hero": "one sentence: what the main character or main subject looks like (species, colours, clothes) so an artist draws it the same every time",
   "world": "one sentence: the setting, time of day, colour mood",
   "shots": [{{"say": "narrator line", "see": "what the camera shows: framing (close-up/wide), who does what, background",
              "move": "the motion in this shot, e.g. slow push in as the elephant tugs the rope"}}]}}"""
@@ -70,9 +76,14 @@ def _cost(j, what):
 
 
 # ---------------------------------------------------------------- 1. story
-def story(idea, shots=7, secs=32):
+def story(b, shots=7, secs=32):
     from . import writer
-    data = writer._claude(STORY_PROMPT.format(story=idea, shots=shots, words=int(secs * 2.4)))
+    if isinstance(b, str):
+        b = {"format": "Animal moral story", "look": "a short animated fable", "idea": b}
+    data = writer._claude(STORY_PROMPT.format(
+        fmt=b.get("format", ""), look=b.get("look") or "", why=b.get("why") or "",
+        story=b.get("idea", ""), structure=b.get("structure") or "your choice",
+        hook=b.get("hook") or "write one, max 9 words", shots=shots, words=int(secs * 2.4)))
     if not data or len(data.get("shots") or []) < 4:
         raise RuntimeError("Claude didn't write a usable story")
     return data
@@ -182,20 +193,26 @@ def _zoom(img, k):
 
 # ---------------------------------------------------------------- 4. assemble
 def make(idea, out_path, shots=7):
-    """The whole Reel. Returns (video_path, story_dict, contact_sheet_path) or None."""
+    """The whole Reel. idea = a brief dict (aitrends.brief) or a plain story idea.
+    Returns (video_path, story_dict, contact_sheet_path) or None."""
     if not _key():
         print("::warning::No OPENROUTER_API_KEY: no AI story Reel.")
         return None
+    look = (idea.get("style") if isinstance(idea, dict) else "") or STYLE
+    style = f"{look.rstrip('. ')}. {FRAME}"
     st = story(idea, shots=shots)
+    if isinstance(idea, dict):
+        st["format"], st["hashtags"] = idea.get("format"), idea.get("hashtags") or ""
     print(f"[ai] story: {st['title']} ({len(st['shots'])} shots)")
-    hero = image(f"Character design of the hero: {st['hero']}. Full body, standing, plain soft "
-                 f"background. {STYLE}")
+    hero = image(f"Reference design of the main character or subject: {st['hero']}. Whole "
+                 f"subject in view, plain soft "
+                 f"background. {style}")
     ref = _png(hero)
     keys, jobs = [], []
     for i, sh in enumerate(st["shots"]):
         try:
             img = _fit(image(f"{sh['see']}. Setting: {st['world']}. The hero ({st['hero']}) looks "
-                             f"exactly like the reference image. {STYLE}", refs=[ref]))
+                             f"exactly like the reference image. {style}", refs=[ref]))
         except Exception as e:
             print(f"[ai] keyframe {i + 1} failed ({e}); reusing the last one")
             img = keys[-1] if keys else _fit(hero)
@@ -206,8 +223,9 @@ def make(idea, out_path, shots=7):
         secs = len(voices[i]) / cartoon.SR
         dur = 4 if secs <= 4.2 else 6 if secs <= 6.2 else 8
         try:
-            jobs.append(submit(f"{sh.get('move') or sh['see']}. Smooth cinematic 3D animation, "
-                               f"gentle camera move, consistent characters, no text.",
+            jobs.append(submit(f"{sh.get('move') or sh['see']}. {look.rstrip('. ')}. Smooth "
+                               f"cinematic motion, dynamic camera move, consistent characters, "
+                               f"no text.",
                                _png(img.resize((720, 1280))), dur))
         except Exception as e:
             print(f"[ai] clip {i + 1} not started ({e}); it gets a slow zoom")
@@ -287,14 +305,30 @@ def daily(out_dir, n=0, fresh=False):
     """Make today's AI story Reel. Returns (video, caption, contact_sheet) or None."""
     import datetime as _dt
     out = os.path.join(out_dir, f"{_dt.date.today().isoformat()}-aistory.mp4")
-    made = make(idea(n, fresh), out)
+    from . import aitrends
+    b = aitrends.brief(n)  # research what AI videos are viral today, pick a format + idea
+    if b.get("source") == "fallback" and b.get("format") == "Animal moral story":
+        b["idea"] = idea(n, fresh)
+    made = make(b, out)
     if not made:
         return None
     video, st, sheet = made
-    cap = cartoon.caption(st)
+    cap = caption(st)
     with open(out[:-4] + ".json", "w") as f:
         json.dump(st, f, indent=1)
     with open(out[:-4] + "-caption.txt", "w") as f:
         f.write(cap)
     print("\nCAPTION:\n" + cap)
     return video, cap, sheet
+
+
+def caption(st):
+    q = st.get("question") or (st["shots"][-1].get("say") if st.get("shots") else "")
+    tags = (st.get("hashtags") or "").split()
+    tags = [t if t.startswith("#") else "#" + t for t in tags][:4] or \
+        ["#animation", "#3danimation", "#storytime", "#viral"]
+    tags.append("#aivideo")
+    lines = [st["title"].strip().rstrip(".") + " \u2728", (st.get("moral") or "").strip(),
+             q.strip(), "A new AI short every day. Follow @thescrollclub.official",
+             " ".join(dict.fromkeys(tags))]
+    return "\n\n".join(l for l in lines if l)
