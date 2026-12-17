@@ -80,8 +80,10 @@ a narrator voice and captions are added after).
 
 Today is {today}. Use web search to find which AI-GENERATED short videos and formats are going
 viral RIGHT NOW (this week or this month) on YouTube Shorts and Instagram Reels (TikTok counts
-as a signal). Look for concrete examples with view counts. Only report what the results support;
-never invent numbers.
+as a signal). Look for concrete examples with view counts. Rank by the OUTLIER multiple, not raw
+views: a video that got 5-50x its own account's usual views (best from small/new accounts) proves
+the format works on its own; a big account's normal numbers prove nothing. Only report what the
+results support; never invent numbers.
 
 Then pick ONE format for today that:
 - we can make well with still keyframes + short animated clips + narration,
