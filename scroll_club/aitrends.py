@@ -94,9 +94,9 @@ Return ONLY this JSON (no text after it):
 {{"trending": [{{"format": "name", "example": "what went viral + where + views if known",
                "why": "one line"}}],
   "format": "the format you chose",
-  "why": "why it should go viral today, one line",
+  "why": "the psychological trigger (curiosity gap, forbidden knowledge, 'what if', status) and the emotion it creates (awe, wonder, warmth, surprise), one line",
   "idea": "today's specific video idea in 1-3 sentences (original, not a copy of any video)",
-  "structure": "how the {shots} shots run, e.g. 'shot 1 the most impossible image, then ...'",
+  "structure": "how the {shots} shots run, e.g. 'shot 1 the most impossible image, then ...'; re-hook every 2 shots with an open loop or a pattern interrupt, payoff in the last shot",
   "style": "the visual style for every image and clip, one sentence",
   "hook": "the first spoken line, max 9 words, makes people stop scrolling",
   "hashtags": "5 hashtags for this video, space separated"}}"""
