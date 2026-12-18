@@ -26,7 +26,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "research")
 LATEST = os.path.join(OUT, "systems.json")
 MODEL = os.environ.get("SCROLL_CLUB_MODEL", "claude-haiku-5-5")
-TOPICS = ["surprising facts", "AI and tech tips", "money and life hacks", "motivation"]
+TOPICS = ["surprising facts", "AI and tech tips", "motivation"]  # Dec 16: no money/budget
 SEARCHES = int(os.environ.get("SYSTEMS_SEARCHES", "8"))
 
 PROMPT = """Our page "The Scroll Club" is a faceless Instagram Reels + YouTube Shorts page.
