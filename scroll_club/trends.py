@@ -9,7 +9,7 @@ Every 12 hours (workflow trends.yml):
        trends (formats, memes, challenges, sounds, topics everyone is copying), because
        the Instagram API can't read what's trending (added Dec 15: the user kept
        seeing trends on their feed that our reels never touched).
-  2. Claude picks ONE trend that fits The Scroll Club (facts, AI/tech, money,
+  2. Claude picks ONE trend that fits The Scroll Club (facts, AI/tech,
      motivation, world news) and is safe to cover, then writes a brand-new script
      about it. It copies the TOPIC and the hook pattern, never the other video's
      words, footage or audio.
@@ -28,7 +28,7 @@ import requests
 API = "https://www.googleapis.com/youtube/v3"
 GOOGLE_TRENDS = "https://trends.google.com/trending/rss?geo={geo}"
 STATE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "state", "trends.json")
-TOPICS = ["surprising facts", "AI and tech tips", "money and life hacks", "motivation", "news"]
+TOPICS = ["surprising facts", "AI and tech tips", "motivation", "news"]  # Dec 16: no money/budget
 # backup stock-footage searches when the trend's own words find no clip
 SCENES = {"surprising facts": "nature aerial", "AI and tech tips": "technology screen",
           "money and life hacks": "money city", "motivation": "sunrise running",
@@ -201,8 +201,9 @@ YouTube Shorts and Google searches):
 Already covered recently (pick something different): {used}
 
 Pick ONE trend that fits a faceless Instagram/YouTube page called "The Scroll Club",
-whose topics are: surprising facts, AI and tech tips, money and life hacks,
-motivation, world news.
+whose topics are: surprising facts, AI and tech tips, motivation, world news.
+Never pick a money, budget, saving, prices, bills or personal-finance trend: the
+owner finds those boring. Skip them even if they are viral.
 
 How to pick (the owner complained our "trend" reels aren't the trends people
 actually see on their feed, so follow this order):
