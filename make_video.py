@@ -24,7 +24,8 @@ from scroll_club import news, render, writer
 # Daily:
 #   morning -> The Scroll Club Briefing (news) as a STORY only (Dec 12: news reels got 2-28 views)
 #   midday / evening -> the motion reel formats in turn (CYCLE below)
-ROTATION = ["surprising facts", "AI and tech tips", "money and life hacks", "motivation"]
+# Dec 16: "money and life hacks" removed (owner: budget posts are boring, post only what goes viral).
+ROTATION = ["surprising facts", "AI and tech tips", "motivation"]
 # Reels also rotate in calm "aesthetic clips" (stock footage + quote, scroll_club/ambient.py).
 # Carousels keep using ROTATION.
 VIDEO_ROTATION = ROTATION + ["aesthetic clips"]
