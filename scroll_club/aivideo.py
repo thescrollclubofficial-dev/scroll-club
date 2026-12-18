@@ -53,6 +53,7 @@ film or show.
 
 Return ONLY JSON ("moral" = the lesson for a story, or the one mind-blowing takeaway otherwise):
 {{"title": "under 8 words", "moral": "under 12 words",
+  "search": "the 2-5 word phrase people would type into Instagram/YouTube search to find a video like this",
   "question": "the comment question from the last shot",
   "hero": "one sentence: what the main character or main subject looks like (species, colours, clothes) so an artist draws it the same every time",
   "world": "one sentence: the setting, time of day, colour mood",
@@ -328,7 +329,11 @@ def caption(st):
     tags = [t if t.startswith("#") else "#" + t for t in tags][:4] or \
         ["#animation", "#3danimation", "#storytime", "#viral"]
     tags.append("#aivideo")
-    lines = [st["title"].strip().rstrip(".") + " \u2728", (st.get("moral") or "").strip(),
+    title = st["title"].strip().rstrip(".")
+    kw = (st.get("search") or "").strip().rstrip(".")
+    if kw and kw.lower() not in title.lower():
+        title = f"{kw[:1].upper() + kw[1:]}: {title}"  # searchable phrase first (lorendhogue step 3)
+    lines = [title + " \u2728", (st.get("moral") or "").strip(),
              q.strip(), "A new AI short every day. Follow @thescrollclub.official",
              " ".join(dict.fromkeys(tags))]
     return "\n\n".join(l for l in lines if l)
