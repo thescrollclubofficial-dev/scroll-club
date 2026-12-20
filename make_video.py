@@ -41,6 +41,12 @@ VIDEO_ROTATION = ROTATION + ["aesthetic clips"]
 # content every time (OFFSET continues from what already posted).
 CYCLE = ["scale zoom", "sketch", "aesthetic clips", "depth"]
 CYCLE_START = dt.date(2026, 12, 13)
+# Dec 19, user chose "Swap to 2 AI stories a day": the 2nd rounds of zoom/depth/aesthetic reels
+# faded to 8-16 views and trend reels got 5-14, while AI story reels got 109-159. From
+# AI_SWAP_START: midday = AI story Reel (cartoon_reel), evening = sketch reel, and the 9 PM run
+# (trends.yml) makes a second AI story ("cartoon evening") instead of a trend reel.
+AI_SWAP_START = dt.date(2026, 12, 20)
+SKETCH_BASE = 5 # sketch reels already made by CYCLE before the swap (n 1-4), so no repeats
 OFFSET = {"depth": 3, "sketch": 1, "true story": 8, "paid vs free": 1, "fake fact": 1, "parable": 1}
 # colours per format (scroll_club/render.py THEMES): the grid no longer looks like one template
 THEME = {"true story": "true story", "parable": "parable", "fake fact": "fake fact",
@@ -67,6 +73,9 @@ def slot_index(day, slot):
 
 def format_for(day, slot):
     """(format, n): the format for a topic slot and how many times it came up before."""
+    if day >= AI_SWAP_START:
+        k = (day - AI_SWAP_START).days
+        return ("cartoon", k) if slot == "midday" else ("sketch", SKETCH_BASE + k)
     i = slot_index(day, slot)
     fmt = CYCLE[i % len(CYCLE)]
     return fmt, i // len(CYCLE) + OFFSET.get(fmt, 0)
@@ -116,9 +125,15 @@ def main():
         print(f"[plan] format cycle: {fmt} (time #{n + 1})")
     print(f"[plan] slot={args.slot} topic={pillar}")
     os.makedirs(OUT, exist_ok=True)
-    if pillar.lower() in ("cartoon", "cartoons", "cartoon new"):  # just today's cartoon Reel
-        cartoon_reel(args, force=True, fresh=pillar.lower() == "cartoon new")
-        return
+    if pillar.lower() in ("cartoon", "cartoons", "cartoon new", "cartoon evening"):  # just today's cartoon Reel
+        if args.pillar: # asked for by hand, or the 9 PM run: make it or fail
+            cartoon_reel(args, force=True, fresh=pillar.lower() == "cartoon new",
+                         evening=pillar.lower() == "cartoon evening")
+            return
+        if cartoon_reel(args): # the scheduled midday AI story (from AI_SWAP_START)
+            return
+        print("::warning::No AI story Reel today; posting calm aesthetic clips instead.")
+        pillar = "aesthetic clips"
     from scroll_club import depth
     if pillar.lower() in ("scale zoom", "zoom"):
         from scroll_club import scale_zoom
@@ -177,22 +192,23 @@ def main():
     publish(video, script["caption"], topic_of(pillar), args)
     # Strategy 27 parables are now a regular format in CYCLE (no more extra Reel).
     # Strategy 37: a code-drawn cartoon moral story, an extra Reel every day after midday.
-    if args.slot == "midday" and not args.pillar and not args.script:
+    if args.slot == "midday" and not args.pillar and not args.script and today_ct() < AI_SWAP_START:
         cartoon_reel(args)
 
 
-def cartoon_reel(args, force=False, fresh=False):
+def cartoon_reel(args, force=False, fresh=False, evening=False):
     """Strategy 37 (user 16 Dec: "every day"): today's code-drawn cartoon moral story.
     Turn off with repo variable CARTOONS=false."""
     from scroll_club import cartoon, aivideo
     day = today_ct()
     if not force and (day < cartoon.START or os.environ.get("CARTOONS", "").strip().lower() == "false"
                       or not os.environ.get("OPENROUTER_API_KEY")):
-        return  # user 16 Dec: "should look real ai" -> AI clips only, needs the OpenRouter key
+        return False  # user 16 Dec: "should look real ai" -> AI clips only, needs the OpenRouter key
     try:
-        made = aivideo.daily(OUT, n=max(0, (day - cartoon.START).days), fresh=fresh)
+        made = aivideo.daily(OUT, n=max(0, (day - cartoon.START).days) * 2 + (1 if evening else 0),
+                             fresh=fresh)
         if not made:
-            return
+            return False
         video, caption, sheet = made
         if not args.post and os.environ.get("MEDIA_TOKEN"):  # test runs: a preview to look at
             from scroll_club import media_host
@@ -201,10 +217,12 @@ def cartoon_reel(args, force=False, fresh=False):
             except Exception as e:  # a preview must never fail the run
                 print(f"::warning::preview upload failed: {e}")
         publish(video, caption, "cartoon", args)
+        return True
     except Exception as e:  # never let the extra Reel break the run
         print(f"::warning::Cartoon Reel failed: {e}")
         if force:
             raise
+        return False
 
 
 HOOKED = set()  # videos that open with the hook clip (their cover skips it)
