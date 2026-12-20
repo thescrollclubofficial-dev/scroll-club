@@ -263,7 +263,10 @@ def make(idea, out_path, shots=7):
             jobs.append(None)
     tmp = tempfile.mkdtemp(prefix="aistory-")
     clips = [fetch(j, os.path.join(tmp, f"clip{i}.mp4")) if j else None for i, j in enumerate(jobs)]
-    print(f"[ai] {sum(1 for c in clips if c)}/{len(clips)} clips animated")
+    done = sum(1 for c in clips if c)
+    print(f"[ai] {done}/{len(clips)} clips animated")
+    if done * 2 < len(clips):  # mostly still images looks cheap: don't post it (owner wants quality)
+        raise RuntimeError(f"only {done}/{len(clips)} clips animated (OpenRouter credits or errors)")
 
     mix_parts, n = [], 0
     hit = cartoon.drum()
