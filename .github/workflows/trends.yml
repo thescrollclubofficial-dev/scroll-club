@@ -1,5 +1,10 @@
 name: Trending remake reel
 
+# Dec 19: the owner chose "2 AI stories a day", so this 9 PM run now makes the SECOND AI story
+# Reel of the day (make_video.py --pillar "cartoon evening": viral-format research + Veo clips,
+# ~$1.25) instead of a trend remake (trend reels got 5-14 views). Repo variable NIGHT_REEL=trend
+# brings the trend reel back. The run still needs TREND_REELS=true to happen on schedule.
+
 # Strategy 29. Once a day (9:00 PM Central via the cron-job.org timer, GitHub 9:07 PM cron as backup; the 9 AM run was dropped Dec 9 so the
 # grid isn't half trend reels): read what's going viral (YouTube Shorts + Google Trends),
 # let Claude pick one safe trend that fits the page, and make OUR OWN reel about it
@@ -78,14 +83,14 @@ jobs:
     needs: gate
     if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50 # the AI story takes ~18 minutes
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-inter
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-inter libcairo2
       - run: pip install -r requirements.txt
       - uses: actions/cache@v4
         with:
@@ -105,6 +110,13 @@ jobs:
           YT_PRIVACY: ${{ vars.YT_PRIVACY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}  # backup footage source (trend reels use footage)
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }} # AI story Reel (images + Veo clips)
+          AI_IMAGE_MODEL: ${{ vars.AI_IMAGE_MODEL }}
+          AI_VIDEO_MODEL: ${{ vars.AI_VIDEO_MODEL }}
+          AI_TRENDS: ${{ vars.AI_TRENDS }}
+          MEDIA_REPO: ${{ vars.MEDIA_REPO }} # test runs put a preview here
+          MEDIA_TOKEN: ${{ secrets.MEDIA_TOKEN }}
+          NIGHT_REEL: ${{ vars.NIGHT_REEL }} # "trend" = old trend remake reel
           TZ: America/Chicago
           EVENT: ${{ needs.gate.outputs.auto == 'true' && 'schedule' || github.event_name }}
           MANUAL_POST: ${{ inputs.post }}
@@ -112,7 +124,8 @@ jobs:
           AUTO_POST: ${{ vars.AUTO_POST }}
           YT_POST: ${{ vars.YT_POST }}
         run: |
-          ARGS=(--pillar trend)
+          ARGS=(--pillar "cartoon evening")
+          if [ "$NIGHT_REEL" = "trend" ]; then ARGS=(--pillar trend); fi
           if [ "$MANUAL_POST" = "true" ] || { [ "$EVENT" = "schedule" ] && [ "$AUTO_POST" = "true" ]; }; then
             ARGS+=(--post)
           fi
