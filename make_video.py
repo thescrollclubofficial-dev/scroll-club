@@ -46,6 +46,10 @@ CYCLE_START = dt.date(2026, 12, 13)
 # AI_SWAP_START: midday = AI story Reel (cartoon_reel), evening = sketch reel, and the 9 PM run
 # (trends.yml) makes a second AI story ("cartoon evening") instead of a trend reel.
 AI_SWAP_START = dt.date(2026, 12, 20)
+# Guess-the-animal pixel-cut Reel (scroll_club/pixelcut.py, strategy 40): owner chose "one extra
+# Reel a day" on 20 Dec -> posts right after the scheduled 7 PM run from this day (see guess_after).
+GUESS_START = dt.date(2026, 12, 21)
+ARGS = None
 SKETCH_BASE = 5 # sketch reels already made by CYCLE before the swap (n 1-4), so no repeats
 OFFSET = {"depth": 3, "sketch": 1, "true story": 8, "paid vs free": 1, "fake fact": 1, "parable": 1}
 # colours per format (scroll_club/render.py THEMES): the grid no longer looks like one template
@@ -121,6 +125,8 @@ def main():
     ap.add_argument("--post", action="store_true", help="publish to Instagram")
     ap.add_argument("--youtube", action="store_true", help="also upload to YouTube Shorts")
     args = ap.parse_args()
+    global ARGS
+    ARGS = args  # guess_after() reads it once main() is done
 
     pillar = args.pillar or pillar_for(args.slot)
     n = None
@@ -148,6 +154,9 @@ def main():
         return
     print(f"[plan] slot={args.slot} topic={pillar}")
     os.makedirs(OUT, exist_ok=True)
+    if pillar.lower().startswith("guess"):  # by hand: --pillar "guess" or "guess tiger"
+        guess_reel(args, pillar[5:].strip() or None, force=True)
+        return
     if pillar.lower().startswith("niche "):  # one AI video in one of the 3 niches
         key = pillar.split()[1].lower()
         # by hand or the 9 PM run: make it or fail (red run); scheduled 12/7 PM: fall back
@@ -284,6 +293,34 @@ def niche_reel(args, key, n, force=False):
 HOOKED = set()  # videos that open with the hook clip (their cover skips it)
 
 
+def guess_reel(args, animal=None, force=False):
+    """Guess-the-animal Reel: one AI close-up photo (~$0.04) cut into smaller and smaller blocks
+    until the answer pops. animal=None picks the next one not posted yet."""
+    from scroll_club import pixelcut
+    try:
+        if not os.environ.get("OPENROUTER_API_KEY"):
+            raise RuntimeError("no OPENROUTER_API_KEY")
+        os.makedirs(OUT, exist_ok=True)
+        n = max(0, (today_ct() - GUESS_START).days)
+        video, caption = pixelcut.daily(OUT, n=n, animal=animal)
+        print(f"[guess] made {video}")
+        publish(video, caption, "guess the animal", args)
+        return True
+    except Exception as e:
+        print(f"::warning::Guess-the-animal Reel failed: {e}")
+        if force:
+            raise
+        return False
+
+
+def guess_after():
+    """After the scheduled 7 PM run (any return path), post the daily guess-the-animal Reel."""
+    a = ARGS
+    if not a or a.pillar or a.script or a.slot != "evening" or today_ct() < GUESS_START:
+        return
+    guess_reel(a)
+
+
 def render_script(script, pillar, hook=False, salt=0):
     """Render a segments script; adds footage credits + the hook clip. Returns the video path."""
     stem = f"{dt.date.today().isoformat()}-{script.get('title', 'video')}"
@@ -343,4 +380,7 @@ def publish(video, caption, pillar, args):
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    finally:
+        guess_after()
