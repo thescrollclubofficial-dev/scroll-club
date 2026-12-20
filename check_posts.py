@@ -50,6 +50,8 @@ TREND_ONCE = dt.date(2026, 12, 10)     # trends.yml: only the 9:07 PM trend Reel
 SKETCH_START = dt.date(2026, 12, 8)    # scroll_club/sketch.py
 MORNING_CAROUSEL_START = dt.date(2026, 12, 16)  # carousel.yml slot "morning" (strategy 36)
 CAROUSELS_OFF = dt.date(2026, 12, 16)  # user: "stop all carousels" (carousel.yml, var CAROUSELS)
+AI_SWAP_START = dt.date(2026, 12, 20) # make_video.py: 12 PM AI story, 7 PM sketch, 9 PM 2nd AI story (owner, Dec 19)
+NIGHT_AI_START = dt.date(2026, 12, 19) # trends.yml: the 9 PM run makes an AI story (var NIGHT_REEL=trend = old trend reel)
 CARTOON_START = dt.date(2026, 12, 17)  # scroll_club/cartoon.py: extra cartoon Reel daily after 12 PM (var CARTOONS)
 
 
@@ -67,18 +69,22 @@ def expected(day):
     carousels = day < CAROUSELS_OFF or os.environ.get("CAROUSELS", "").strip().lower() == "true"
     if carousels and day >= MORNING_CAROUSEL_START:
         slots.append(("10 AM story carousel", 10, "CAROUSEL_ALBUM", 1, True, False))
-    slots.append(("12 PM Reel" + (" + parable Reel" if parable else "") + (" + cartoon Reel" if cartoon else ""),
-                  12, "REEL", 1 + parable + cartoon, True, True))
+    if day >= AI_SWAP_START: # midday is the AI story Reel only (no zoom/depth reel)
+        slots.append(("12 PM AI story Reel", 12, "REEL", 1, True, True))
+    else:
+        slots.append(("12 PM Reel" + (" + parable Reel" if parable else "") + (" + cartoon Reel" if cartoon else ""),
+                      12, "REEL", 1 + parable + cartoon, True, True))
     if carousels:
         slots.append(("4 PM carousel", 16, "CAROUSEL_ALBUM", 1, True, False))
     if sketch:
         slots.append(("4 PM sketch image", 16, "IMAGE", 1, True, False))
-    slots.append(("7 PM Reel", 19, "REEL", 1, True, True))
+    slots.append(("7 PM sketch Reel" if day >= AI_SWAP_START else "7 PM Reel", 19, "REEL", 1, True, True))
     # Strategy 29 (trends.yml): a trending-topic Reel at 9:07 AM and 9:07 PM when TREND_REELS=true
     if os.environ.get("TREND_REELS", "").strip().lower() == "true":
         if day < TREND_ONCE:
             slots.insert(1, ("9 AM trend Reel", 9, "REEL", 1, True, True))
-        slots.append(("9 PM trend Reel", 21, "REEL", 1, True, True))
+        night_ai = day >= NIGHT_AI_START and os.environ.get("NIGHT_REEL", "").strip().lower() != "trend"
+        slots.append(("9 PM AI story Reel" if night_ai else "9 PM trend Reel", 21, "REEL", 1, True, True))
     return slots
 
 
