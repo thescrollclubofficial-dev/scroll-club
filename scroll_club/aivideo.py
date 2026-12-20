@@ -61,6 +61,15 @@ Return ONLY JSON ("moral" = the lesson for a story, or the one mind-blowing take
              "move": "the motion in this shot, e.g. slow push in as the elephant tugs the rope"}}]}}"""
 
 
+QUIET_NOTE = """
+
+IMPORTANT for this video: there is NO narrator and no voice. "say" is the ON-SCREEN TEXT for that
+shot: max 5 words, and "" for most shots. Shot 1's text is the hook, the last shot's text is the
+comment question. Every shot is ONE continuous satisfying action (a slice, a pour, a build step,
+tiny people at work) and its "move" also names the sound it makes (e.g. "crisp glassy crunch as
+the knife slides through the crystal kiwi"). The last shot ends where shot 1 began so it loops."""
+
+
 def _key():
     return os.environ.get("OPENROUTER_API_KEY", "").strip()
 
@@ -84,7 +93,8 @@ def story(b, shots=7, secs=32):
     data = writer._claude(STORY_PROMPT.format(
         fmt=b.get("format", ""), look=b.get("look") or "", why=b.get("why") or "",
         story=b.get("idea", ""), structure=b.get("structure") or "your choice",
-        hook=b.get("hook") or "write one, max 9 words", shots=shots, words=int(secs * 2.4)))
+        hook=b.get("hook") or "write one, max 9 words", shots=shots, words=int(secs * 2.4))
+        + (QUIET_NOTE if b.get("quiet") else ""))
     if not data or len(data.get("shots") or []) < 4:
         raise RuntimeError("Claude didn't write a usable story")
     return data
@@ -129,9 +139,9 @@ def _png(img):
 
 
 # ---------------------------------------------------------------- 3. video
-def submit(prompt, first_frame, duration):
+def submit(prompt, first_frame, duration, audio=False):
     body = {"model": VIDEO_MODEL, "prompt": prompt, "duration": duration, "resolution": "720p",
-            "aspect_ratio": "9:16", "generate_audio": False,
+            "aspect_ratio": "9:16", "generate_audio": bool(audio),
             "frame_images": [{"type": "image_url", "frame_type": "first_frame", "image_url": {
                 "url": "data:image/png;base64," + base64.b64encode(first_frame).decode()}}]}
     r = requests.post(f"{API}/api/v1/videos", headers=_h(), json=body, timeout=120)
@@ -192,6 +202,22 @@ def _zoom(img, k):
     return img.crop((x, y, x + w, y + h)).resize((W, H), Image.LANCZOS)
 
 
+QUIET_SECS = 4.0  # satisfying niche: every shot is one 4 s clip
+
+
+def _clip_audio(clip, n):
+    """The clip's own sound track as n mono samples at cartoon.SR (silence if it has none)."""
+    try:
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", clip, "-vn", "-ac", "1", "-ar",
+                              str(cartoon.SR), "-f", "f32le", "-"], capture_output=True).stdout
+        a = np.frombuffer(raw, np.float32)
+    except Exception:
+        a = np.zeros(0, np.float32)
+    out = np.zeros(n, np.float32)
+    out[:min(n, len(a))] = a[:n]
+    return out
+
+
 # ---------------------------------------------------------------- 4. assemble
 def make(idea, out_path, shots=7):
     """The whole Reel. idea = a brief dict (aitrends.brief) or a plain story idea.
@@ -199,6 +225,7 @@ def make(idea, out_path, shots=7):
     if not _key():
         print("::warning::No OPENROUTER_API_KEY: no AI story Reel.")
         return None
+    quiet = isinstance(idea, dict) and bool(idea.get("quiet"))  # satisfying niche: no narrator
     look = (idea.get("style") if isinstance(idea, dict) else "") or STYLE
     style = f"{look.rstrip('. ')}. {FRAME}"
     st = story(idea, shots=shots)
@@ -219,15 +246,18 @@ def make(idea, out_path, shots=7):
             img = keys[-1] if keys else _fit(hero)
         keys.append(img)
     # voice first: each clip is asked for the length of its line
-    voices = [cartoon._speak(sh["say"]) for sh in st["shots"]]
+    # quiet: every shot is a 4 s clip with its own sound (filled in from the clip below)
+    voices = [np.zeros(int(QUIET_SECS * cartoon.SR), np.float32) if quiet else
+              cartoon._speak(sh["say"]) for sh in st["shots"]]
     for i, (sh, img) in enumerate(zip(st["shots"], keys)):
         secs = len(voices[i]) / cartoon.SR
         dur = 4 if secs <= 4.2 else 6 if secs <= 6.2 else 8
+        how = ("Slow smooth satisfying motion, crisp realistic sound effects, no music, no voice"
+               if quiet else "Smooth cinematic motion, dynamic camera move, consistent characters")
         try:
-            jobs.append(submit(f"{sh.get('move') or sh['see']}. {look.rstrip('. ')}. Smooth "
-                               f"cinematic motion, dynamic camera move, consistent characters, "
+            jobs.append(submit(f"{sh.get('move') or sh['see']}. {look.rstrip('. ')}. {how}, "
                                f"no text.",
-                               _png(img.resize((720, 1280))), dur))
+                               _png(img.resize((720, 1280))), dur, audio=quiet))
         except Exception as e:
             print(f"[ai] clip {i + 1} not started ({e}); it gets a slow zoom")
             jobs.append(None)
@@ -242,11 +272,14 @@ def make(idea, out_path, shots=7):
     pos = 0
     from .voice import word_timings
     for sh, v, img, clip in zip(st["shots"], voices, keys, clips):
+        if quiet:  # the clip's own sound (ASMR crunch, hammer taps...) instead of a narrator
+            v = _clip_audio(clip, len(v)) if clip else v
         mix[pos:pos + len(v)] += v
-        mix[pos:pos + len(hit)] += hit
+        if not quiet:
+            mix[pos:pos + len(hit)] += hit
         dur = len(v) / cartoon.SR
         frames = max(1, int(round(dur * FPS)))
-        words = word_timings(sh["say"], dur)
+        words = word_timings(sh["say"], dur) if sh.get("say") else []
         groups = cartoon._chunks([w for w, _, _ in words])
         starts, i = [], 0
         for g in groups:
@@ -256,15 +289,19 @@ def make(idea, out_path, shots=7):
         for f in range(frames):
             t = f / FPS
             fr = Image.open(src[f]).convert("RGB") if src else _zoom(img, f / max(1, frames - 1))
-            gi = max([j for j, s in enumerate(starts) if s <= t] or [0])
-            spoken = [j for j, (_, s, _) in enumerate(words) if s <= t]
-            hot = (spoken[-1] - sum(len(g) for g in groups[:gi])) if spoken else 0
-            fr = cartoon._caption(fr, groups[gi] if groups else [], hot)
+            if quiet:  # short on-screen text, all of it shown for the whole shot
+                fr = cartoon._caption(fr, sh["say"].split()[:6] if sh.get("say") else [], None)
+            else:
+                gi = max([j for j, s in enumerate(starts) if s <= t] or [0])
+                spoken = [j for j, (_, s, _) in enumerate(words) if s <= t]
+                hot = (spoken[-1] - sum(len(g) for g in groups[:gi])) if spoken else 0
+                fr = cartoon._caption(fr, groups[gi] if groups else [], hot)
             fr.save(os.path.join(tmp, f"f{n:05d}.png"))
             n += 1
         pos += len(v)
     env = np.convolve(np.abs(mix), np.ones(2400) / 2400, mode="same")
-    mix = mix + cartoon.music(len(mix)) * (1 - 0.55 * np.clip(env / (env.max() or 1) * 4, 0, 1))
+    bed = cartoon.music(len(mix)) * (0.35 if quiet else 1.0)  # quiet: the clip sounds lead
+    mix = mix + bed * (1 - 0.55 * np.clip(env / (env.max() or 1) * 4, 0, 1))
     mix = np.tanh(mix / (float(np.max(np.abs(mix))) or 1) * 1.3).astype(np.float32) * 0.92
     import soundfile as sf
     wav = os.path.join(tmp, "audio.wav")
@@ -302,15 +339,20 @@ def idea(n=0, fresh=False):
             ". Retell it in your own words.")
 
 
-def daily(out_dir, n=0, fresh=False):
-    """Make today's AI story Reel. Returns (video, caption, contact_sheet) or None."""
+def daily(out_dir, n=0, fresh=False, niche=None):
+    """Make today's AI story Reel. Returns (video, caption, contact_sheet) or None.
+    niche = one of scroll_club/niches.py's keys (Dec 20-29 plan): research + idea in that niche."""
     import datetime as _dt
-    out = os.path.join(out_dir, f"{_dt.date.today().isoformat()}-aistory.mp4")
+    stem = f"{_dt.date.today().isoformat()}-ai{niche or 'story'}"
+    out = os.path.join(out_dir, f"{stem}.mp4")
     from . import aitrends
-    b = aitrends.brief(n)  # research what AI videos are viral today, pick a format + idea
+    if niche:
+        b = aitrends.niche_brief(niche, n)
+    else:
+        b = aitrends.brief(n)  # research what AI videos are viral today, pick a format + idea
     if b.get("source") == "fallback" and b.get("format") == "Animal moral story":
         b["idea"] = idea(n, fresh)
-    made = make(b, out)
+    made = make(b, out, shots=6 if b.get("quiet") else 7)
     if not made:
         return None
     video, st, sheet = made
