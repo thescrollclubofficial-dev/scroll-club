@@ -73,6 +73,10 @@ def slot_index(day, slot):
 
 def format_for(day, slot):
     """(format, n): the format for a topic slot and how many times it came up before."""
+    from scroll_club import niches
+    if niches.active(day):  # Dec 20-29: only the 3 AI niches (scroll_club/niches.py)
+        p = niches.pick(day, slot)
+        return ("niche " + p[0], p[1]) if p else ("none", 0)
     if day >= AI_SWAP_START:
         k = (day - AI_SWAP_START).days
         return ("cartoon", k) if slot == "midday" else ("sketch", SKETCH_BASE + k)
@@ -123,8 +127,34 @@ def main():
     if not args.pillar and args.slot != "morning":
         fmt, n = format_for(today_ct(), args.slot)
         print(f"[plan] format cycle: {fmt} (time #{n + 1})")
+    # Owner, Dec 19: "10 days. Keep creating only these kind of videos" (the 3 AI niches in
+    # scroll_club/niches.py): 12 PM + 7 PM every day, + the 9 PM run (trends.yml) on Sat/Sun only,
+    # and the 8 AM news Story paused for those days.
+    from scroll_club import niches
+    day = today_ct()
+    if niches.active(day) and not args.script:
+        if args.slot == "morning" and not args.pillar:
+            print("[plan] 3-niche plan (Dec 20-29): the 8 AM news Story is paused today.")
+            return
+        if pillar.lower() in ("cartoon evening", "trend", "trending"):  # the 9 PM run
+            p = niches.pick(day, "night")
+            if not p:
+                print("[plan] 3-niche plan: 2 Reels on weekdays, so no 9 PM Reel today.")
+                return
+            pillar, n = "niche " + p[0], p[1]
+            print(f"[plan] 9 PM niche Reel: {p[0]} (time #{n + 1})")
+    if pillar.lower() == "none":
+        print("[plan] nothing to post in this slot today.")
+        return
     print(f"[plan] slot={args.slot} topic={pillar}")
     os.makedirs(OUT, exist_ok=True)
+    if pillar.lower().startswith("niche "):  # one AI video in one of the 3 niches
+        key = pillar.split()[1].lower()
+        # by hand or the 9 PM run: make it or fail (red run); scheduled 12/7 PM: fall back
+        if niche_reel(args, key, n or 0, force=bool(args.pillar)):
+            return
+        print("::warning::No niche Reel this time; posting calm aesthetic clips instead.")
+        pillar = "aesthetic clips"
     if pillar.lower() in ("cartoon", "cartoons", "cartoon new", "cartoon evening"):  # just today's cartoon Reel
         if args.pillar: # asked for by hand, or the 9 PM run: make it or fail
             cartoon_reel(args, force=True, fresh=pillar.lower() == "cartoon new",
@@ -220,6 +250,32 @@ def cartoon_reel(args, force=False, fresh=False, evening=False):
         return True
     except Exception as e:  # never let the extra Reel break the run
         print(f"::warning::Cartoon Reel failed: {e}")
+        if force:
+            raise
+        return False
+
+
+def niche_reel(args, key, n, force=False):
+    """Dec 20-29 plan (scroll_club/niches.py): one AI video in niche `key` (animal, drama or
+    satisfying). Research what is viral in that niche today, then make it with aivideo."""
+    from scroll_club import aivideo
+    try:
+        if not os.environ.get("OPENROUTER_API_KEY"):
+            raise RuntimeError("no OPENROUTER_API_KEY")
+        made = aivideo.daily(OUT, n=n, niche=key)
+        if not made:
+            raise RuntimeError("no video was made")
+        video, caption, sheet = made
+        if not args.post and os.environ.get("MEDIA_TOKEN"):  # test runs: a preview to look at
+            from scroll_club import media_host
+            try:
+                media_host.upload([sheet], f"previews/{today_ct().isoformat()}-{key}")
+            except Exception as e:  # a preview must never fail the run
+                print(f"::warning::preview upload failed: {e}")
+        publish(video, caption, "cartoon", args)
+        return True
+    except Exception as e:
+        print(f"::warning::Niche Reel ({key}) failed: {e}")
         if force:
             raise
         return False
