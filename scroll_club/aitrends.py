@@ -64,6 +64,14 @@ FORMATS = [
      "why": "Built to autoplay and loop: high replays on Shorts/Reels.",
      "style": "Studio-Ghibli-inspired hand-painted animation look (original characters), soft "
               "pastel colours, gentle light, cozy atmosphere"},
+    {"format": "What happens if (3D explainer)",
+     "look": "A glossy 3D-render explainer of a 'what would happen if' question about the body or "
+             "nature (a million mosquito bites, swallowing gum, falling into Jupiter), camera flying "
+             "through the action step by step, original style.",
+     "why": "Question hook + step-by-step payoff; this style of 3D 'what happens if' Short gets "
+            "millions of views (karam.mahaan reel, 320K plays, 19 Dec).",
+     "style": "Clean glossy 3D medical/scientific render, soft studio light, cutaway views, "
+              "vivid but realistic colours"},
     {"format": "Impossible creature",
      "look": "A nature-documentary reveal of an invented creature (a glass butterfly whale, a "
              "moss-covered deer) with calm narrator facts about how it 'lives'.",
