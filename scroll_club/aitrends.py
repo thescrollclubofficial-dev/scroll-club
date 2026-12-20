@@ -185,3 +185,84 @@ def brief(n=0, shots=7):
     except Exception:
         pass
     return b
+
+
+# ---------------------------------------------------------------- the 3 niches (Dec 20-29)
+NICHE_PROMPT = """Our page "The Scroll Club" (Instagram Reels + YouTube Shorts, faceless) posts
+AI-generated videos made with an image model + Google Veo image-to-video clips (4-8 s each, no
+lip-sync{voice}).
+
+For the next days we post ONLY this niche: {fmt} - {look}
+Why it works: {why}
+
+Today is {today}. Use web search to find which videos IN THIS NICHE are going viral RIGHT NOW
+(this week or this month) on Instagram Reels and YouTube Shorts (TikTok counts as a signal):
+concrete examples with view or like counts, the hook, the story beats or the visual trick that
+made them work. Rank by the OUTLIER multiple (5-50x the account's usual views) over raw views.
+Only report what the results support; never invent numbers.
+
+Then write today's ONE video in this niche:
+- copy what works (hook type, pacing, structure), never someone's characters, story or footage,
+- follow these rules: {rules},
+- different from what we posted on the last days: {recent}.
+
+Return ONLY this JSON (no text after it):
+{{"trending": [{{"format": "name", "example": "what went viral + where + views if known",
+               "why": "one line"}}],
+  "format": "{fmt}",
+  "why": "the emotion and trigger today's video uses, one line",
+  "idea": "today's specific video idea in 1-3 sentences (original, not a copy of any video)",
+  "structure": "how the {shots} shots run; payoff in the last shot",
+  "style": "the visual style for every image and clip, one sentence",
+  "hook": "{hook}",
+  "hashtags": "5 hashtags for this video, space separated"}}"""
+
+NICHE_RULES = RULES.replace("nothing scary for kids",
+                            "suspense or a light mystery is fine, but no gore, no violence "
+                            "shown and no jump-scare horror")
+
+
+def niche_brief(key, n=0, shots=7):
+    """Today's brief inside one of the 3 niches (scroll_club/niches.py): research what is viral
+    in that niche now, then one idea in it. Falls back to the niche's own description."""
+    from . import niches
+    nd = niches.NICHES[key]
+    quiet = nd.get("quiet")
+    b = None
+    if os.environ.get("AI_TRENDS", "").lower() != "false":
+        try:
+            b = _ask(NICHE_PROMPT.format(
+                voice="; there is NO narrator: the clips' own sound and on-screen text only"
+                      if quiet else "; a narrator voice and captions are added after",
+                fmt=nd["format"], look=nd["look"], why=nd["why"], today=dt.date.today().isoformat(),
+                rules=NICHE_RULES, recent="; ".join(recent()) or "none yet", shots=shots,
+                hook="max 6 words of on-screen text for shot 1, e.g. 'Which one would you pick?'"
+                     if quiet else "the first spoken line, max 9 words, makes people stop scrolling"))
+            if not (b.get("idea") and b.get("style")):
+                raise ValueError("incomplete brief")
+            b["source"] = "research"
+        except Exception as e:
+            print(f"::warning::Niche research failed ({e}); using the niche description.")
+            b = None
+    if b is None:
+        b = {"idea": "Invent a fresh original video in this niche (video number %d)." % (n + 1),
+             "trending": [], "source": "fallback", "hook": ""}
+    b["format"] = nd["format"]
+    b["niche"] = key
+    b["quiet"] = bool(quiet)
+    b.setdefault("look", nd["look"])
+    b["look"] = b.get("look") or nd["look"]
+    for k in ("why", "style", "structure"):
+        b[k] = b.get(k) or nd[k]
+    b["hashtags"] = b.get("hashtags") or nd["tags"]
+    for t in (b.get("trending") or [])[:6]:
+        print(f"[trends] {t.get('format')}: {t.get('example', '')[:140]}")
+    print(f"[trends] niche {key} #{n + 1}: {b['idea'][:160]}")
+    try:
+        os.makedirs(OUT, exist_ok=True)
+        stamp = dt.datetime.now().strftime("%Y-%m-%d-%H%M")
+        with open(os.path.join(OUT, f"ai-trends-{stamp}-{key}.json"), "w") as f:
+            json.dump(b, f, indent=1)
+    except Exception:
+        pass
+    return b
