@@ -72,6 +72,23 @@ FORMATS = [
             "millions of views (karam.mahaan reel, 320K plays, 19 Dec).",
      "style": "Clean glossy 3D medical/scientific render, soft studio light, cutaway views, "
               "vivid but realistic colours"},
+    {"format": "Hidden psychology parable",
+     "look": "A quiet flat 2D minimal animated parable (simple line-art people, night sky, one "
+             "small world like a pond or a village) that slowly reveals a named psychology effect "
+             "near the end (e.g. a man takes one bucket of fish a year, nobody notices, then the "
+             "title card: SHIFTING BASELINE SYNDROME), then asks viewers to share their own example.",
+     "why": "Curiosity + 'that is so true' recognition and a comment question; this format got "
+            "2.7M plays and 137K likes (nobodynoticed__ reel, 20 Dec).",
+     "style": "Flat 2D minimal vector animation, thin white outlines, deep navy and teal palette, "
+              "soft moonlight, calm slow camera moves"},
+    {"format": "Everyday object life lesson",
+     "look": "A cinematic metaphor: an everyday object teaches a life lesson (a GPS that never "
+             "insults you, it just recalculates; a pencil eraser; a phone at 1 percent), moving "
+             "between the object's close-ups and a moody human moment, ending on the lesson line.",
+     "why": "Instant relatable metaphor + share-with-a-friend ending; this format got 870K plays "
+            "and 46K likes (verified_reels101 GPS reel, 20 Dec).",
+     "style": "Moody cinematic 3D render, night city and wet roads, neon blue light trails, "
+              "shallow depth of field, gentle film grain"},
     {"format": "Impossible creature",
      "look": "A nature-documentary reveal of an invented creature (a glass butterfly whale, a "
              "moss-covered deer) with calm narrator facts about how it 'lives'.",
