@@ -63,7 +63,21 @@ CARTOON_START = dt.date(2026, 12, 17)  # scroll_club/cartoon.py: extra cartoon R
 NEWS_STORY_START = dt.date(2026, 12, 13)  # make_video.py: the morning news is a Story only
 
 
+GUESS_START = dt.date(2026, 12, 21)  # make_video.guess_after: guess-the-animal Reel right after the 7 PM run (owner, Dec 20)
+
+
 def expected(day):
+    """All slots for one day, with the guess-the-animal Reel added to the 7 PM slot."""
+    slots = list(_expected(day))
+    if day >= GUESS_START and os.environ.get("HAS_AI_KEY", "").strip().lower() == "true":
+        for i, s in enumerate(slots):
+            if s[1] == 19 and s[2] == "REEL":
+                slots[i] = (s[0] + " + guess-the-animal Reel", s[1], s[2], s[3] + 1) + tuple(s[4:])
+                break
+    return slots
+
+
+def _expected(day):
     """Slots for one day: (label, hour, kind, how many, story?, youtube?)."""
     if NICHE_START <= day <= NICHE_END:  # 12 PM + 7 PM niche Reels; the 9 PM one (trends.yml) Sat/Sun only
         slots = [("12 PM AI niche Reel", 12, "REEL", 1, True, True),
