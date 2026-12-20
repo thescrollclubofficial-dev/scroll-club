@@ -3,6 +3,8 @@
 Looks at what actually went out today (Central time) and compares it with the
 schedule:
   8 AM   news Story only      (from 13 Dec; before that a news Reel + Story + YouTube Short)
+  Dec 20-29: ONLY the 3 AI niche Reels (scroll_club/niches.py): 12 PM + 7 PM, + 9 PM on Sat/Sun;
+         no news Story on those days (owner, Dec 19)
   12 PM  topic Reel           (+ Story + YouTube Short)
          parable Reel, 1 day in 4 from 6 Dec (+ Story + YouTube Short)
   10 AM  story carousel (true story / life lesson), from 16 Dec (+ Story)  } OFF from 16 Dec unless
@@ -52,6 +54,8 @@ MORNING_CAROUSEL_START = dt.date(2026, 12, 16)  # carousel.yml slot "morning" (s
 CAROUSELS_OFF = dt.date(2026, 12, 16)  # user: "stop all carousels" (carousel.yml, var CAROUSELS)
 AI_SWAP_START = dt.date(2026, 12, 20) # make_video.py: 12 PM AI story, 7 PM sketch, 9 PM 2nd AI story (owner, Dec 19)
 NIGHT_AI_START = dt.date(2026, 12, 19) # trends.yml: the 9 PM run makes an AI story (var NIGHT_REEL=trend = old trend reel)
+NICHE_START = dt.date(2026, 12, 20)  # scroll_club/niches.py: only the 3 AI niches, 2 Reels Mon-Fri, 3 Sat-Sun, no news Story (owner, Dec 19)
+NICHE_END = dt.date(2026, 12, 29)
 CARTOON_START = dt.date(2026, 12, 17)  # scroll_club/cartoon.py: extra cartoon Reel daily after 12 PM (var CARTOONS)
 
 
@@ -61,6 +65,12 @@ NEWS_STORY_START = dt.date(2026, 12, 13)  # make_video.py: the morning news is a
 
 def expected(day):
     """Slots for one day: (label, hour, kind, how many, story?, youtube?)."""
+    if NICHE_START <= day <= NICHE_END:  # 12 PM + 7 PM niche Reels; the 9 PM one (trends.yml) Sat/Sun only
+        slots = [("12 PM AI niche Reel", 12, "REEL", 1, True, True),
+                 ("7 PM AI niche Reel", 19, "REEL", 1, True, True)]
+        if day.weekday() >= 5 and os.environ.get("TREND_REELS", "").strip().lower() == "true":
+            slots.append(("9 PM AI niche Reel", 21, "REEL", 1, True, True))
+        return slots
     parable = PARABLE_START <= day < CYCLE_START and day.toordinal() % 4 == 2
     cartoon = (day >= CARTOON_START and os.environ.get("CARTOONS", "").strip().lower() != "false"
                and os.environ.get("HAS_AI_KEY", "").strip().lower() == "true")  # AI story Reel needs the OpenRouter key
@@ -315,7 +325,7 @@ def check(day, now):
     elif story_err:
         lines.append(f"Stories: couldn't check ({story_err}).")
     else:
-        news_story = day >= NEWS_STORY_START
+        news_story = day >= NEWS_STORY_START and not NICHE_START <= day <= NICHE_END  # paused Dec 20-29
         want = len(posts) + (1 if news_story else 0)
         mark = "✅" if len(stories) >= want else "❌"
         lines.append(f"{mark} Stories: {len(stories)} live for {want} post(s) today" +
