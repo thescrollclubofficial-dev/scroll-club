@@ -89,6 +89,14 @@ FORMATS = [
             "and 46K likes (verified_reels101 GPS reel, 20 Dec).",
      "style": "Moody cinematic 3D render, night city and wet roads, neon blue light trails, "
               "shallow depth of field, gentle film grain"},
+    {"format": "First-person AI ride",
+     "look": "A POV ride with hands on a mine-cart or roller-coaster bar racing through an "
+             "impossible place (desert canyon into a torch-lit Egyptian tomb, a candy factory, an "
+             "ice cave, a jungle temple), non-stop forward motion, each clip a new room, no words.",
+     "why": "Pure motion + 'where does it go next' keeps people watching to the end; this format "
+            "got 2.6M plays and 98K likes with no text or voice (nagi_pure_girl, DM 22 Dec).",
+     "style": "Photoreal first-person action-camera look, wide lens, motion blur, warm torchlight "
+              "and dust, smooth fast forward movement, natural ride sound"},
     {"format": "Impossible creature",
      "look": "A nature-documentary reveal of an invented creature (a glass butterfly whale, a "
              "moss-covered deer) with calm narrator facts about how it 'lives'.",
