@@ -44,7 +44,7 @@ concurrency:
 jobs:
   make:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50  # the sketch reel can take ~30 min; a timeout after posting skipped the done-marker and the backup run posted again (22 Dec)
     steps:
       - name: Check day (GitHub schedule and outside timer post once per day)
         id: day
@@ -130,6 +130,12 @@ jobs:
           if [ "$AUTO_RUN" = "true" ] && [ "$CAROUSELS" != "true" ]; then
             # Carousels are off (user, 16 Dec). The Tue/Fri sketch image still goes out at 4 PM.
             DOW=$(date +%u)
+            TODAY=$(date +%Y%m%d)
+            if [ "$TODAY" -ge 20261220 ] && [ "$TODAY" -le 20261229 ]; then
+              # user, 19 Dec: only the 3 AI niche Reels until 29 Dec (scroll_club/niches.py), so no sketch either
+              echo "::notice::AI-niche-only period (20-29 Dec): nothing to post."
+              exit 0
+            fi
             if [ "$SLOT" = "afternoon" ] && { [ "$DOW" = 2 ] || [ "$DOW" = 5 ]; }; then
               echo "::notice::Carousels are off (repo variable CAROUSELS is not true): posting only the Tue/Fri sketch image."
               ARGS=(--style sketch --reel)
