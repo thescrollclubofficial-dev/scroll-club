@@ -48,7 +48,8 @@ people stop scrolling), and its line is the hook. Then keep a reason to watch to
 question, a build-up, a twist or a reveal saved for the last shots). For a story: what the hero
 wants, what goes wrong, the twist, the lesson. Short spoken lines a narrator
 reads (5-12 words each, about {words} words in total). The last shot asks one question
-people can answer in the comments. Never use a real person or a character from an existing
+people can answer in the comments, and its picture echoes shot 1 (same place or framing) so
+the video loops smoothly into a rewatch. Never use a real person or a character from an existing
 film or show.
 
 Return ONLY JSON ("moral" = the lesson for a story, or the one mind-blowing takeaway otherwise):
