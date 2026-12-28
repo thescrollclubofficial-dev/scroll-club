@@ -1,95 +1,117 @@
 {
- "date": "2026-12-21",
+ "date": "2026-12-28",
  "topics": {
   "surprising facts": {
-   "channels": [],
+   "channels": [
+    {
+     "name": "@cosmostronomy",
+     "platform": "TikTok",
+     "url": "https://www.tiktok.com/@cosmostronomy",
+     "size": "76.8K followers (one source lists 38.5K)",
+     "why_it_works": "Scale-based space facts in one line of white text over footage, with its 19M-view post pairing the fact with a world map."
+    }
+   ],
    "winning_patterns": [
-    "One surprising fact explained through its mechanism in under 45 seconds (single-fact format)",
-    "Three-fact 'Did you know' set with a consistent template",
-    "Ranked or countdown list of facts with a numbered on-screen title",
-    "Human-behavior fact: a quick reveal about how people think, voiceover-led",
-    "Multi-fact Short (about 60 to 90 seconds) where each fact gets its backstory",
-    "Recurring numbered series so viewers learn the format"
+    "Label-led one-liner: 'Creepy fact:' followed by one surprising sentence over looping footage",
+    "Scale comparison: a everyday action or small object compared to something enormous, with the math shown",
+    "Single visual reveal (e.g., a world map) that makes the scale fact instantly clear",
+    "Science-behind-the-claim framing with a stated caveat to keep the fact credible",
+    "Serialized scale facts (space, deep time, maps) that invite a Part 2"
    ],
    "flop_patterns": [
-    "Generic facts in the most crowded version of the niche with no angle",
-    "Facts that are unverified or wrong, which risks both trust and monetization policy",
-    "Overusing 'shocking' or 'surprising' in titles when the fact doesn't justify it",
-    "Relying on Shorts-feed ad revenue, since RPM is typically under $1 per 1,000 views",
-    "Low-effort, templated videos that repeat without new information"
+    "Newest post pulled 656 views after about a day on a channel with 76.8K followers (cause not stated in the source)",
+    "Most reels in a small-account dataset stayed under 634 views (finance niche, vendor data)",
+    "Chasing one viral fact without a repeatable format; most Shorts from small channels never reach 100K views"
    ],
    "hooks": [
-    "One fact. The mechanism behind it. Watch.",
-    "Three facts most people never learned.",
-    "Ranked: five facts you probably misremember.",
-    "Why does this fact feel wrong?",
-    "Did you know? Three facts, zero fluff."
+    "Most of an atom is empty space",
+    "Fold paper 104 times? Taller than observable universe",
+    "Sugar cube could fit all humans? Here's why",
+    "Part 1: the space fact that gets scarier",
+    "Creepy fact: our sense of scale is broken"
    ],
    "plan": [
-    "Why your ears pop on a plane: one fact, mechanism explained",
-    "Three facts about octopuses in a Did-you-know set",
-    "Ranked: five surprising facts about the Moon",
-    "Why you remember the first and last items on a list",
-    "The backstory behind the Post-it note in 75 seconds",
-    "A fact you were probably taught wrong, with a sourced correction",
-    "Part 2 of the numbered series: five facts about deep-sea life"
+    "Atom-scale video: most of an atom is empty, with a sugar-cube comparison and a caveat line at the end",
+    "Paper-folding video: show the 104-fold math on screen, stating the 0.1mm sheet assumption",
+    "Batch of 5 one-line 'Creepy fact:' cards over space footage, each one sentence",
+    "Map-based reveal: a scale fact with a world map as the visual, like the 19M-view format",
+    "Two-part series on one space fact, with Part 2 teased at the end of Part 1",
+    "'Sounds fake, but the math checks out' video with the calculation built on screen",
+    "Planet survival clock: how long you'd last on each planet, as a scale comparison"
    ]
   },
   "AI and tech tips": {
    "channels": [],
    "winning_patterns": [
-    "Voice-over educational explainer over screen-recording B-roll with on-screen text (format type reported in a hellobutter.io guide; not verified against channel performance)",
-    "Consistent posting cadence of 5 or more videos per week (viibeo.com guidance; vendor source, unverified)",
-    "Strong opening hook to protect retention, since retention limited reach in one small-channel case study (vidpal.ai)"
+    "Tutorial-format faceless post: screen recording or on-screen demo plus voiceover, one tool per video",
+    "Tension-first opening: state the problem or payoff in the first seconds, not context",
+    "Serial format with a fixed character or visual set that changes only when a test flops",
+    "Chat-style or conversational script format instead of plain text overlays (single-niche evidence)"
    ],
    "flop_patterns": [
-    "Small test batches (around 40 videos) with a single outlier carrying most views and no repeatable format (vidpal.ai and autoshort.org case studies)",
-    "Very low subscriber conversion, e.g. 1,609 views and 5 subscribers from 42 Shorts (karozieminski.substack.com)",
-    "Cross-platform inconsistency, where the same content gets far more views on one platform than another (whytryai.com)"
+    "Opening with background or context instead of tension",
+    "Mass-posting near-identical Reels or Shorts with only a name or topic swapped",
+    "AI characters whose face, outfit or proportions drift between clips",
+    "Reposting others' work without adding original value"
    ],
    "hooks": [
-    "Your AI prompts are probably too vague",
-    "The AI setting hiding in plain sight",
-    "Watch AI summarize a long meeting fast",
-    "Three words that sharpen AI answers",
-    "Fix this AI prompt in ten seconds"
+    "Stop typing vague prompts into ChatGPT.",
+    "Why your AI images keep changing faces.",
+    "Watch me fix this AI output live.",
+    "Free AI swap for a paid app.",
+    "Three seconds to a sharper AI prompt."
    ],
    "plan": [
-    "Monday: Before-and-after prompt fix, voice-over with screen recording of the ChatGPT answer",
-    "Tuesday: Hidden AI setting in your phone, text-on-screen step list",
-    "Wednesday: Free AI tool that summarizes long articles, B-roll of the demo",
-    "Thursday: Three-word prompt tweak test, with the result shown side by side",
-    "Friday: Rapid-fire 3 AI shortcuts, numbered on-screen text",
-    "Saturday: Common AI mistake and how to avoid it, voice-over explainer",
-    "Sunday: Weekly AI tool roundup, retention-focused opener in the first two seconds"
+    "Screen-record one ChatGPT prompt fix, voiceover only, 25 seconds.",
+    "Open on a broken AI image, then show the fix within three seconds.",
+    "Free AI tool that replaces a paid app, demo in full.",
+    "Same character set across three shorts to test drift-free consistency.",
+    "Chat-style script: a reader asks an AI tool a question, answer on screen.",
+    "Before-and-after of one prompt rewrite, text overlay plus voiceover.",
+    "Original tip from your own workflow, no reused clips."
    ]
   },
   "motivation": {
-   "channels": [],
+   "channels": [
+    {
+     "name": "faceless motivation",
+     "platform": "YouTube Shorts",
+     "url": "https://www.youtube.com/@facelessmotivationalVideo",
+     "size": "not verified",
+     "why_it_works": "Not verified: the channel page describes faceless motivational shorts, but I retrieved no view or growth data for it."
+    },
+    {
+     "name": "Epic Wisdom Tales",
+     "platform": "YouTube",
+     "url": "not retrieved",
+     "size": "18.5K subscribers (per viralfeed.ai listing, unverified)",
+     "why_it_works": "Not verified: a third-party niche page lists it as doing well, but I retrieved no recent view data and it is wisdom storytelling rather than pure motivation."
+    }
+   ],
    "winning_patterns": [
-    "Text overlays on cinematic b-roll with each line on screen for about 3 seconds (suggested by flowshorts.app; not verified against channel data)",
-    "Payoff stated in the first 2-3 seconds instead of a generic intro (suggested by faceless.my; not verified)",
-    "Short list or 'stop doing this' hooks (suggested by flowshorts.app ideas; not verified)"
+    "Lane-based motivation: test emotional, practical self-improvement, and story-based videos as separate lanes (suggested, not shown to outperform)",
+    "Specific-audience promise in the title so viewers know what the channel delivers (suggested by the yumcut Q&A, not measured)"
    ],
    "flop_patterns": [
-    "Generic 'Hey guys, welcome back' openings that delay the payoff (advice from faceless.my; no measured data found)",
-    "Unverified: no channel-level evidence found for which formats flopped"
+    "Motivation edits built on famous speeches, movie clips, sports footage, or podcast clips",
+    "Near-identical templates posted at volume",
+    "Views without subscribers when the channel's promise is unclear"
    ],
    "hooks": [
-    "Your next hour matters more than your mood.",
-    "Stop waiting to feel ready. Start small.",
-    "Your comeback starts with one boring task.",
-    "Three habits I dropped to get my focus back.",
-    "Read this when tomorrow already feels heavy."
+    "Stop waiting to feel ready.",
+    "You're behind, and that's okay.",
+    "Tired of starting over? Try this.",
+    "One small rule for hard mornings.",
+    "The day I almost quit my goal."
    ],
    "plan": [
-    "Monday: 3 habits to drop before motivation returns, text overlay on dark b-roll.",
-    "Tuesday: Stop waiting to feel ready, one small action in 10 seconds.",
-    "Wednesday: One boring task that restarts a stalled week, on-screen text only.",
-    "Thursday: A list hook: three habits that drain focus, each line held 3 seconds.",
-    "Friday: Motivation is a result of action, not a prerequisite, with a payoff in the first 2 seconds.",
-    "Saturday: Reply to a viewer comment with a short motivational answer as a Reel.",
-    "Sunday: Part 2 of your best-performing list idea, to test a series format."
+    "Why you quit by day three, and how to stop",
+    "One 5-minute habit to restart your week",
+    "The night I almost gave up my goal",
+    "Morning routine I'd keep if I had one minute",
+    "When motivation dies, do this instead",
+    "What my worst month taught me about discipline",
+    "Three questions to pick your next goal"
    ]
   }
  }
