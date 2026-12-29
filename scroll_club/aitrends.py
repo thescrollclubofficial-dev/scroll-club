@@ -97,6 +97,22 @@ FORMATS = [
             "got 2.6M plays and 98K likes with no text or voice (nagi_pure_girl, DM 22 Dec).",
      "style": "Photoreal first-person action-camera look, wide lens, motion blur, warm torchlight "
               "and dust, smooth fast forward movement, natural ride sound"},
+    {"format": "Guess the place through time",
+     "look": "One fixed aerial camera over the same famous place, jumping through the centuries "
+             "(empty land, first village, ancient city, fire or flood, rebuilding, today) with a "
+             "big year counter in the corner; the place is only obvious near the end.",
+     "why": "A guessing game plus a time-lapse: people rewatch to spot the clues and comment their "
+            "guess; this got 864K plays (whoman_history, 600 BC to 2025, DM 29 Dec).",
+     "style": "Photoreal aerial drone view, the same framing in every clip, golden-hour light, "
+              "smooth time-lapse change of buildings and seasons, label as AI reconstruction"},
+    {"format": "Paper pop-up world",
+     "look": "A famous place or story told as a paper pop-up book: each clip starts flat and "
+             "unfolds into a finished paper scene (temples, boats, people), the page turning to "
+             "the next scene.",
+     "why": "The satisfying unfold is a built-in payoff every few seconds and it looks hand-made, "
+            "not like AI slop (theharshchouksey Dwarka pop-up, 304K plays, DM 29 Dec).",
+     "style": "Macro photo of layered craft paper and card, soft studio light, shallow depth of "
+              "field, gentle paper rustle sound, warm colours, smooth unfolding motion"},
     {"format": "Impossible creature",
      "look": "A nature-documentary reveal of an invented creature (a glass butterfly whale, a "
              "moss-covered deer) with calm narrator facts about how it 'lives'.",
