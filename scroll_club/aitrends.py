@@ -113,6 +113,15 @@ FORMATS = [
             "not like AI slop (theharshchouksey Dwarka pop-up, 304K plays, DM 29 Dec).",
      "style": "Macro photo of layered craft paper and card, soft studio light, shallow depth of "
               "field, gentle paper rustle sound, warm colours, smooth unfolding motion"},
+    {"format": "3D cutaway build",
+     "look": "A tidy 3D miniature of a self-sufficient place (village farmhouse, desert home, "
+             "treehouse, lighthouse) built step by step: solar panels, rainwater tank, garden, "
+             "animals, then a cutaway of the ground showing the well, pipes and water underneath.",
+     "why": "Watching a system get built piece by piece is satisfying and people comment whether "
+            "they could live there; a Telugu self-sufficient house build got 210K plays "
+            "(the.decodelab, DM 31 Dec).",
+     "style": "Clean stylised 3D diorama, isometric drone orbit, soft daylight, cross-section "
+              "cutaway of soil and water, small figures working, gentle ambient farm sound"},
     {"format": "Impossible creature",
      "look": "A nature-documentary reveal of an invented creature (a glass butterfly whale, a "
              "moss-covered deer) with calm narrator facts about how it 'lives'.",
